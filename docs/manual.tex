@@ -82,7 +82,7 @@
 
 
 \title{Manual Básico de Ensamblador AVR (ATmega328P)}
-\author{Guía de Referencia y Repaso de Arquitectura}
+\author{Sergio de Mingo}
 \date{}
 
 \begin{document}
@@ -104,6 +104,14 @@ byte de 2 cables, SPI puerto serial, 6-canales 10-bit Conversor A/D (canales en
 TQFP y QFN/MLF packages), temporizador "watchdog" programable con oscilador
 interno, y cinco modos de ahorro de energía seleccionables por software. El
 dispositivo opera entre 1.8 y 5.5 voltios.
+
+
+\begin{figure}[h]
+\centering
+\includegraphics[scale=0.6]{bloques.png}
+\caption{Diagrama de bloques del ATmega328}
+\end{figure}
+
 
 \begin{itemize}
     \item \textbf{Arquitectura Harvard:} A diferencia de la arquitectura Von
@@ -129,13 +137,6 @@ dispositivo opera entre 1.8 y 5.5 voltios.
 
 
 
-\begin{figure}[h]
-\centering
-\includegraphics[scale=1.2]{bloques.png}
-\caption{Diagrama de bloques del ATmega328}
-\end{figure}
-
-
 La comunicación interna del microcontrolador se realiza a través de cuatro buses principales:
 
 \begin{enumerate}
@@ -151,40 +152,53 @@ La comunicación interna del microcontrolador se realiza a través de cuatro bus
 
 
 
-\section{Arquitectura de Memoria}
+\section{Memoria}
 
 El ATmega328P dispone de tres espacios de memoria físicamente independientes:
 
 \begin{itemize}
-\item {\bf Memoria Flash} de 32 Kb donde reside el programa.
-\item {\bf Memoria volatil}.
+\item {\bf Memoria Flash} de 32 Kb donde reside el programa y el {\it boot loader}.
+\item {\bf Memoria de Datos} Con un tamaño algo superior a 2 Kb para registros
+  generales, registros de E/S y variables del programa.
 \item {\bf Memoria EPROM} de 1Kb para configuraciones o datos específicos.
 \end{itemize}
 
 
-\begin{figure}[h]
-\centering
-\includegraphics[scale=0.5]{memoria.png}
-\caption{Mapa de memoria del procesador}
-\end{figure}
-
-
-
-La primera de estas zonas es la {\bf memoria flash}. Es una memoria no volátil
+La primera de estas zonas es la {\bf Memoria Flash}. Es una memoria no volátil
 de 32 KB que almacena el código máquina del programa y las tablas de
 constantes. Está organizada en palabras de 16 bits desde la dirección
-\texttt{0x0000} hasta \texttt{0x3FFF}. Al encender o reiniciar el
-microcontrolador, el Contador de Programa (\texttt{PC}) se posiciona
-automáticamente en la dirección \texttt{0x0000} (vector de \textit{Reset}). Las
-primeras direcciones de la Flash (\texttt{0x0000} a \texttt{0x0033} en el
-ATmega328P) están reservadas para la \textbf{tabla de vectores de
-  interrupción}. En cada vector suele colocarse una instrucción de salto
-(\texttt{JMP} o \texttt{RJMP}) hacia la rutina de servicio correspondiente.
+\texttt{0x0000} hasta \texttt{0x3FFF} o lo que es lo mismo 16384 (16K)
+direcciones. Una parte de esta memoria está destinada a almacenar el «{\it boot
+  loader}» y la otra para el programa a ejecutar. Los límites de estas zonas no
+son rígidos ni se generan de forma cableada sino mediante una combinación de
+configuración hardware de fusibles (que define el tamaño y la dirección base de
+la sección de arranque) y reglas del enlazador / direcciones de memoria (donde
+se coloca el código del programa y el {\it boot loader}). Los fusibles que
+permiten esta manipulación son \texttt{BOOTSZ1:BOOTSZ0} y \texttt{BOOTRST} o
+vector de reset que determina donde empieza a ejecutar la CPU tras un reset. Al
+encender o reiniciar el microcontrolador, el Contador de Programa (\texttt{PC})
+se posiciona automáticamente en la dirección \texttt{0x0000} (vector de
+\textit{Reset}). Las primeras direcciones de la Flash (\texttt{0x0000} a
+\texttt{0x0033} en el ATmega328P) están reservadas para la \textbf{tabla de
+  vectores de interrupción}. En cada vector suele colocarse una instrucción de
+salto (\texttt{JMP} o \texttt{RJMP}) hacia la rutina de servicio
+correspondiente. El {\it boot loader} suele situarse en la parte alta de la
+memoria.
 
-La segunda zona es la llamada {\bf Memoria de datos}. Es una memoria
-volatil. Aunque los registros de propósito general, los periféricos de E/S y la
-SRAM son bloques hardware distintos, el procesador los mapea en un único espacio
-de direcciones lineal de bytes:
+
+
+
+
+
+La segunda zona es la llamada {\bf Memoria de Datos}. Es una memoria volatil. En
+esta memoria cada dirección apunta a 1 byte (8 bits). Cuidado con la diferencia
+con la memoria anterior, la Flash, donde las palabras eran de 16 bits.
+Aunque los registros de propósito general, los periféricos de E/S y la SRAM son
+bloques hardware distintos, el procesador los mapea en un único espacio de
+direcciones. A continuación se muestra como se divide este mapa y se observa que
+tras los registros encontramos los 2 Kb de SRAM y que en total el mapa está
+compuesto  por 2304 bytes. En el trozo más grande, el de SRAM se guardarán las
+variables globales, locales, punteros de pila y parámetros de funciones.
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l l l X}
@@ -199,27 +213,36 @@ de direcciones lineal de bytes:
 \end{tabularx}
 \end{center}
 
-\textbf{Nota sobre el direccionamiento de E/S:} Las instrucciones específicas de
-entrada/salida (\texttt{IN}, \texttt{OUT}, \texttt{SBI}, \texttt{CBI}) utilizan
-un espacio de direcciones relativo que va de \texttt{0x00} a \texttt{0x3F}
-(correspondiente a \texttt{0x20}--\texttt{0x5F} en el espacio de datos). Para
-acceder a los registros de E/S extendidos (\texttt{0x60}--\texttt{0xFF}) se
-deben usar instrucciones de acceso a memoria general como \texttt{LDS} y
-\texttt{STS}.
+\begin{figure}[h]
+\centering
+\includegraphics[scale=0.5]{sram.png}
+\caption{Mapa de la memoria SRAM}
+\end{figure}
 
-\textbf{La Pila (Stack):} Se ubica en la SRAM y crece hacia \textbf{direcciones
-  inferiores}. Al inicio del programa se debe inicializar el puntero de pila
-(\texttt{SP}) en la última dirección válida de la SRAM (\texttt{0x08FF},
-definida habitualmente como \texttt{RAMEND}). Cada vez que se ejecuta
-\texttt{PUSH} o \texttt{RCALL}, el dato se guarda y \texttt{SP} se decrementa.
+
+
+%% \textbf{Nota sobre el direccionamiento de E/S:} Las instrucciones específicas de
+%% entrada/salida (\texttt{IN}, \texttt{OUT}, \texttt{SBI}, \texttt{CBI}) utilizan
+%% un espacio de direcciones relativo que va de \texttt{0x00} a \texttt{0x3F}
+%% (correspondiente a \texttt{0x20}--\texttt{0x5F} en el espacio de datos). Para
+%% acceder a los registros de E/S extendidos (\texttt{0x60}--\texttt{0xFF}) se
+%% deben usar instrucciones de acceso a memoria general como \texttt{LDS} y
+%% \texttt{STS}.
+
+%% \textbf{La Pila (Stack):} Se ubica en la SRAM y crece hacia \textbf{direcciones
+%%   inferiores}. Al inicio del programa se debe inicializar el puntero de pila
+%% (\texttt{SP}) en la última dirección válida de la SRAM (\texttt{0x08FF},
+%% definida habitualmente como \texttt{RAMEND}). Cada vez que se ejecuta
+%% \texttt{PUSH} o \texttt{RCALL}, el dato se guarda y \texttt{SP} se decrementa.
 
 
 
 Para terminar también mencionamos el bloque de {\bf memoria EPROM}. Es una
 memoria no volátil independiente (\texttt{0x0000} a \texttt{0x03FF}) destinada a
 almacenar configuraciones o datos que deban persistir tras un corte de
-alimentación. No está mapeada en el bus de datos general; su lectura y escritura
-se realiza de forma controlada mediante tres registros de E/S específicos:
+alimentación como los contadores de ciclos entre reinicios o el último modo de
+operación. No está mapeada en el bus de datos general; su lectura y escritura se
+realiza de forma controlada mediante tres registros de E/S específicos:
 \texttt{EEAR} (dirección), \texttt{EEDR} (dato) y \texttt{EECR} (control).
 
 \section{Registros del Procesador}
