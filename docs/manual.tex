@@ -1,0 +1,316 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[spanish, bidi=basic, provide=*]{babel}
+\babelprovide[import, onchar=ids fonts]{spanish}
+\babelprovide[import, onchar=ids fonts]{english}
+\babelfont{rm}{Noto Sans}
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{verbatim}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=false,
+    pdftitle={Manual Básico de Ensamblador AVR (ATmega328P)}
+}
+
+\title{Manual Básico de Ensamblador AVR (ATmega328P)}
+\author{Guía de Referencia y Repaso de Arquitectura}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Arquitectura General y Buses}
+
+El microcontrolador ATmega328P (utilizado en placas como Arduino Uno) pertenece a la familia AVR de 8 bits. Está diseñado bajo una \textbf{arquitectura Harvard modificada} con un conjunto de instrucciones \textbf{RISC} (\textit{Reduced Instruction Set Computer}).
+
+\begin{itemize}
+    \item \textbf{Arquitectura Harvard:} A diferencia de la arquitectura von Neumann, la memoria de programa (instrucciones) y la memoria de datos están separadas físicamente y disponen de buses independientes. Esto permite que la CPU lea la siguiente instrucción mientras ejecuta la actual mediante un \textit{pipeline} de dos etapas (\textit{Fetch} y \textit{Execute}). Como resultado, la mayoría de las instrucciones se ejecutan en un único ciclo de reloj.
+    \item \textbf{Arquitectura Modificada:} En una arquitectura Harvard pura el código no podría leer datos guardados en la memoria de programa. AVR modifica esta restricción incorporando instrucciones especiales como \texttt{LPM} (\textit{Load Program Memory}) que permiten leer tablas de constantes almacenadas en la memoria Flash.
+    \item \textbf{Enfoque RISC:} Utiliza un banco de registros amplio (32 registros de propósito general), instrucciones de longitud fija (casi todas de 16 bits) y una arquitectura de carga/almacenamiento (\textit{load/store}), donde la ALU opera únicamente sobre registros y no directamente sobre la memoria RAM.
+\end{itemize}
+
+\subsection{Buses del Sistema}
+
+La comunicación interna del microcontrolador se realiza a través de cuatro buses principales:
+
+\begin{enumerate}
+    \item \textbf{Bus de Programa (16 bits):} Conecta la memoria Flash con el Registro de Instrucciones (IR). Todas las instrucciones AVR tienen un ancho de 16 bits, salvo un reducido grupo de instrucciones de salto y acceso directo (como \texttt{JMP}, \texttt{CALL}, \texttt{LDS} y \texttt{STS}) que ocupan 32 bits (dos palabras).
+    \item \textbf{Bus de Datos (8 bits):} Conecta la ALU (Unidad Aritmético-Lógica), el Banco de Registros, la SRAM, la EEPROM y los Registros de E/S (periféricos). Todas las operaciones aritméticas y lógicas básicas se realizan en bloques de 8 bits.
+    \item \textbf{Bus de Direcciones de Programa (14 bits en ATmega328P):} Permite direccionar $2^{14} = 16\,384$ palabras de 16 bits, lo que equivale a 32 KB de memoria Flash.
+    \item \textbf{Bus de Direcciones de Datos (12 bits / 16 bits con punteros):} Permite direccionar el espacio unificado que contiene los 32 registros de propósito general, los registros de E/S y la memoria SRAM interna.
+\end{enumerate}
+
+\section{Arquitectura de Memoria}
+
+El ATmega328P dispone de tres espacios de memoria físicamente independientes.
+
+\subsection{Memoria Flash (Programa) --- 32 KB}
+
+Es una memoria no volátil que almacena el código máquina y las tablas de constantes. Está organizada en \textbf{palabras de 16 bits} desde la dirección \texttt{0x0000} hasta \texttt{0x3FFF}.
+
+Al encender o reiniciar el microcontrolador, el Contador de Programa (\texttt{PC}) se posiciona automáticamente en la dirección \texttt{0x0000} (vector de \textit{Reset}). Las primeras direcciones de la Flash (\texttt{0x0000} a \texttt{0x0033} en el ATmega328P) están reservadas para la \textbf{tabla de vectores de interrupción}. En cada vector suele colocarse una instrucción de salto (\texttt{JMP} o \texttt{RJMP}) hacia la rutina de servicio correspondiente.
+
+\subsection{Memoria de Datos (Volátil) --- Espacio Lineal}
+
+Aunque los registros de propósito general, los periféricos de E/S y la SRAM son bloques hardware distintos, el procesador los mapea en un único espacio de direcciones lineal de bytes:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Rango (Hex)} & \textbf{Región} & \textbf{Tamaño} & \textbf{Descripción} \\
+\midrule
+\texttt{0x0000}--\texttt{0x001F} & Registros Generales & 32 bytes & Registros \texttt{r0} a \texttt{r31} mapeados en memoria de datos. \\
+\texttt{0x0020}--\texttt{0x005F} & E/S Estándar & 64 bytes & Control de puertos (\texttt{DDRx}, \texttt{PORTx}, \texttt{PINx}), \texttt{SREG}, \texttt{SP}, temporizadores básicos. \\
+\texttt{0x0060}--\texttt{0x00FF} & E/S Extendidos & 160 bytes & Periféricos avanzados (UART, ADC, TWI/I2C, Timers de 16 bits). \\
+\texttt{0x0100}--\texttt{0x08FF} & SRAM Interna & 2048 bytes & Variables globales, datos dinámicos y la Pila (\textit{Stack}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Nota sobre el direccionamiento de E/S:} Las instrucciones específicas de entrada/salida (\texttt{IN}, \texttt{OUT}, \texttt{SBI}, \texttt{CBI}) utilizan un espacio de direcciones relativo que va de \texttt{0x00} a \texttt{0x3F} (correspondiente a \texttt{0x20}--\texttt{0x5F} en el espacio de datos). Para acceder a los registros de E/S extendidos (\texttt{0x60}--\texttt{0xFF}) se deben usar instrucciones de acceso a memoria general como \texttt{LDS} y \texttt{STS}.
+
+\textbf{La Pila (Stack):} Se ubica en la SRAM y crece hacia \textbf{direcciones inferiores}. Al inicio del programa se debe inicializar el puntero de pila (\texttt{SP}) en la última dirección válida de la SRAM (\texttt{0x08FF}, definida habitualmente como \texttt{RAMEND}). Cada vez que se ejecuta \texttt{PUSH} o \texttt{RCALL}, el dato se guarda y \texttt{SP} se decrementa.
+
+\subsection{Memoria EEPROM --- 1 KB}
+
+Es una memoria no volátil independiente (\texttt{0x0000} a \texttt{0x03FF}) destinada a almacenar configuraciones o datos que deban persistir tras un corte de alimentación. No está mapeada en el bus de datos general; su lectura y escritura se realiza de forma controlada mediante tres registros de E/S específicos: \texttt{EEAR} (dirección), \texttt{EEDR} (dato) y \texttt{EECR} (control).
+
+\section{Registros del Procesador}
+
+\subsection{Banco de Registros de Propósito General (\texttt{r0}--\texttt{r31})}
+
+La CPU cuenta con 32 registros de 8 bits conectados directamente a la ALU:
+
+\begin{itemize}
+    \item \textbf{\texttt{r0}--\texttt{r15} (registros bajos):} No pueden utilizarse con instrucciones que operen con constantes inmediatas (como \texttt{LDI}, \texttt{CPI}, \texttt{SUBI}, \texttt{ANDI} u \texttt{ORI}). El registro \texttt{r0} se utiliza además como destino implícito en la instrucción \texttt{LPM} (sin operandos) y junto con \texttt{r1} almacena el resultado de 16 bits de las multiplicaciones (\texttt{MUL}).
+    \item \textbf{\texttt{r16}--\texttt{r31} (registros altos):} Admiten todas las instrucciones del repertorio, incluidas aquellas con valores inmediatos.
+    \item \textbf{Punteros de índice de 16 bits (\texttt{X}, \texttt{Y}, \texttt{Z}):} Los últimos seis registros pueden emparejarse para formar tres punteros de 16 bits:
+    \begin{itemize}
+        \item \texttt{X} = \texttt{r27:r26} (\texttt{XH:XL})
+        \item \texttt{Y} = \texttt{r29:r28} (\texttt{YH:YL}) --- Permite direccionamiento con desplazamiento (\textit{offset}).
+        \item \texttt{Z} = \texttt{r31:r30} (\texttt{ZH:ZL}) --- Es el único puntero que puede leer de la memoria Flash (\texttt{LPM}) y realizar saltos indirectos (\texttt{IJMP}, \texttt{ICALL}).
+    \end{itemize}
+\end{itemize}
+
+\subsection{Registros Especiales de la CPU}
+
+\begin{enumerate}
+    \item \textbf{Contador de Programa (\texttt{PC}):} Registro de 14 bits (en ATmega328P) que apunta a la siguiente instrucción a ejecutar en la memoria Flash.
+    \item \textbf{Puntero de Pila (\texttt{SP}):} Registro de 16 bits dividido en dos registros de E/S de 8 bits: \texttt{SPH} (parte alta) y \texttt{SPL} (parte baja).
+    \item \textbf{Registro de Estado (\texttt{SREG}):} Registro de 8 bits que almacena los indicadores (\textit{flags}) actualizados tras las operaciones de la ALU:
+\end{enumerate}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{c c l X}
+\toprule
+\textbf{Bit} & \textbf{Flag} & \textbf{Nombre} & \textbf{Descripción} \\
+\midrule
+7 & \texttt{I} & Global Interrupt & \texttt{1} habilita interrupciones globales (\texttt{SEI}), \texttt{0} las deshabilita (\texttt{CLI}). \\
+6 & \texttt{T} & Bit Copy Storage & Almacenamiento temporal de un bit (\texttt{BST} / \texttt{BLD}). \\
+5 & \texttt{H} & Half Carry & Acarreo entre el bit 3 y el bit 4 (útil para aritmética BCD). \\
+4 & \texttt{S} & Sign & Flag de signo ($\text{N} \oplus \text{V}$). \\
+3 & \texttt{V} & Overflow & Desbordamiento en aritmética en complemento a dos. \\
+2 & \texttt{N} & Negative & \texttt{1} si el bit 7 (más significativo) del resultado es \texttt{1}. \\
+1 & \texttt{Z} & Zero & \texttt{1} si el resultado de la operación es cero. \\
+0 & \texttt{C} & Carry & Acarreo o préstamo en operaciones aritméticas y rotaciones. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Modos de Direccionamiento}
+
+Los modos de direccionamiento definen cómo la instrucción localiza los operandos con los que va a trabajar:
+
+\begin{itemize}
+    \item \textbf{Inmediato:} El operando es una constante codificada dentro de la propia instrucción. Ejemplo: \texttt{LDI r16, 0x05}.
+    \item \textbf{Directo a Registro:} El operando se encuentra en uno o dos registros de propósito general. Ejemplo: \texttt{ADD r16, r17}.
+    \item \textbf{Directo a E/S:} La instrucción especifica directamente la dirección del puerto de E/S estándar. Ejemplo: \texttt{IN r16, PINB}.
+    \item \textbf{Directo a Datos (SRAM):} La instrucción incluye explícitamente la dirección de 16 bits de la memoria de datos. Ejemplo: \texttt{LDS r16, 0x0100}.
+    \item \textbf{Indirecto con Registro:} La dirección de la memoria de datos se obtiene del contenido de los punteros \texttt{X}, \texttt{Y} o \texttt{Z}. Ejemplo: \texttt{LD r16, X}.
+    \item \textbf{Indirecto con Post-incremento / Pre-decremento:} Permite recorrer arreglos o tablas incrementando el puntero después de leer/escribir (\texttt{LD r16, Z+}) o decrementándolo antes (\texttt{ST -X, r16}).
+    \item \textbf{Indirecto con Desplazamiento:} Exclusivo de \texttt{Y} y \texttt{Z}. Suma un desplazamiento constante de 6 bits (0 a 63) a la dirección base del puntero. Ejemplo: \texttt{LDD r16, Y+4}.
+    \item \textbf{Memoria de Programa (Flash):} Utiliza el registro \texttt{Z} para leer bytes desde la memoria de código. Ejemplo: \texttt{LPM r16, Z+}.
+    \item \textbf{Relativo al PC:} Utilizado en saltos relativos (\texttt{RJMP}, \texttt{RCALL}, \texttt{BRNE}), donde el destino se calcula sumando un desplazamiento con signo al valor actual del \texttt{PC}.
+\end{itemize}
+
+\section{Repertorio de Instrucciones Básicas}
+
+La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Destino, Origen}.
+
+\subsection{Transferencia de Datos y Memoria}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
+\midrule
+\texttt{LDI Rd, K} & \texttt{LDI r16, 0xFF} & Carga una constante \texttt{K} (0--255) en \texttt{Rd} (\texttt{r16}--\texttt{r31}). \\
+\texttt{MOV Rd, Rr} & \texttt{MOV r1, r16} & Copia el contenido del registro \texttt{Rr} en \texttt{Rd}. \\
+\texttt{LDS Rd, addr} & \texttt{LDS r16, 0x0100} & Carga en \texttt{Rd} un byte desde una dirección de SRAM o E/S extendida. \\
+\texttt{STS addr, Rr} & \texttt{STS 0x0100, r16} & Almacena \texttt{Rr} en una dirección de SRAM o E/S extendida. \\
+\texttt{LD Rd, X/Y/Z} & \texttt{LD r16, Z+} & Carga indirecta desde SRAM (\texttt{+} post-incrementa, \texttt{-} pre-decrementa). \\
+\texttt{ST X/Y/Z, Rr} & \texttt{ST X, r16} & Almacena \texttt{Rr} en la dirección de SRAM apuntada por \texttt{X}, \texttt{Y} o \texttt{Z}. \\
+\texttt{LPM Rd, Z} & \texttt{LPM r16, Z+} & Carga un byte desde la memoria Flash apuntada por \texttt{Z}. \\
+\texttt{IN Rd, P} & \texttt{IN r16, PINB} & Lee un registro de E/S estándar (\texttt{0x00}--\texttt{0x3F}). \\
+\texttt{OUT P, Rr} & \texttt{OUT PORTB, r16} & Escribe en un registro de E/S estándar (\texttt{0x00}--\texttt{0x3F}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Aritméticas y Lógicas}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
+\midrule
+\texttt{ADD Rd, Rr} & \texttt{ADD r16, r17} & Suma \texttt{Rd = Rd + Rr}. \\
+\texttt{ADC Rd, Rr} & \texttt{ADC r16, r17} & Suma con acarreo (\texttt{Rd = Rd + Rr + C}). \\
+\texttt{SUB Rd, Rr} & \texttt{SUB r16, r17} & Resta \texttt{Rd = Rd - Rr}. \\
+\texttt{SUBI Rd, K} & \texttt{SUBI r16, 1} & Resta una constante inmediata (\texttt{r16}--\texttt{r31}). \\
+\texttt{INC Rd} / \texttt{DEC Rd} & \texttt{DEC r16} & Incrementa o decrementa en 1 (no modifica el flag \texttt{C}). \\
+\texttt{AND Rd, Rr} / \texttt{ANDI} & \texttt{ANDI r16, 0x0F} & Operación lógica AND bit a bit. \\
+\texttt{OR Rd, Rr} / \texttt{ORI} & \texttt{ORI r16, 0x80} & Operación lógica OR bit a bit. \\
+\texttt{EOR Rd, Rr} & \texttt{EOR r16, r16} & Operación XOR bit a bit (\texttt{EOR r16, r16} pone a cero el registro). \\
+\texttt{COM Rd} & \texttt{COM r16} & Complemento a 1 (invierte todos los bits). \\
+\texttt{NEG Rd} & \texttt{NEG r16} & Complemento a 2 (cambia el signo). \\
+\texttt{LSL} / \texttt{LSR} & \texttt{LSL r16} & Desplazamiento lógico de 1 bit a la izquierda ($\times 2$) o derecha ($/2$). \\
+\texttt{ROL} / \texttt{ROR} & \texttt{ROL r16} & Rotación de 1 bit incluyendo el flag de acarreo \texttt{C}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Manipulación de Bits}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
+\midrule
+\texttt{SBI P, b} & \texttt{SBI PORTB, 5} & Pone a \texttt{1} el bit \texttt{b} en un registro de E/S (\texttt{0x00}--\texttt{0x1F}). \\
+\texttt{CBI P, b} & \texttt{CBI PORTB, 5} & Pone a \texttt{0} el bit \texttt{b} en un registro de E/S (\texttt{0x00}--\texttt{0x1F}). \\
+\texttt{SBIS P, b} & \texttt{SBIS PIND, 2} & Salta la siguiente instrucción si el bit \texttt{b} del registro de E/S es \texttt{1}. \\
+\texttt{SBIC P, b} & \texttt{SBIC PIND, 2} & Salta la siguiente instrucción si el bit \texttt{b} del registro de E/S es \texttt{0}. \\
+\texttt{SBR Rd, K} / \texttt{CBR} & \texttt{SBR r16, 0x01} & Pone a \texttt{1} (\texttt{SBR}) o a \texttt{0} (\texttt{CBR}) bits en un registro (\texttt{r16}--\texttt{r31}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Control de Flujo y Subrutinas}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
+\midrule
+\texttt{RJMP k} & \texttt{RJMP bucle} & Salto relativo incondicional ($\pm 2\text{K}$ palabras). \\
+\texttt{JMP addr} & \texttt{JMP inicio} & Salto absoluto a cualquier dirección de la memoria Flash. \\
+\texttt{CP Rd, Rr} / \texttt{CPI} & \texttt{CPI r16, 10} & Compara (\texttt{Rd - Rr}) actualizando solo los flags. \\
+\texttt{BREQ k} / \texttt{BRNE k} & \texttt{BRNE bucle} & Salta si \texttt{Z = 1} (igual) o \texttt{Z = 0} (distinto). \\
+\texttt{BRLO k} / \texttt{BRSH k} & \texttt{BRLO menor} & Salta si menor (\texttt{C = 1}) o mayor/igual (\texttt{C = 0}) sin signo. \\
+\texttt{BRLT k} / \texttt{BRGE k} & \texttt{BRLT neg} & Salta si menor o mayor/igual en aritmética con signo. \\
+\texttt{RCALL k} / \texttt{CALL} & \texttt{RCALL retardo} & Guarda \texttt{PC+1} en la pila y salta a la subrutina. \\
+\texttt{RET} & \texttt{RET} & Recupera la dirección de retorno de la pila y regresa. \\
+\texttt{RETI} & \texttt{RETI} & Igual que \texttt{RET}, pero además reactiva el flag global \texttt{I = 1}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Gestión de Pila y Sistema}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
+\midrule
+\texttt{PUSH Rr} & \texttt{PUSH r16} & Guarda \texttt{Rr} en la pila y decrementa \texttt{SP}. \\
+\texttt{POP Rd} & \texttt{POP r16} & Incrementa \texttt{SP} y recupera el dato en \texttt{Rd}. \\
+\texttt{SEI} / \texttt{CLI} & \texttt{SEI} & Habilita (\texttt{I=1}) o deshabilita (\texttt{I=0}) las interrupciones globales. \\
+\texttt{NOP} & \texttt{NOP} & No operación (consume exactamente 1 ciclo de reloj). \\
+\texttt{SLEEP} & \texttt{SLEEP} & Pone el microcontrolador en modo de bajo consumo. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Manejo de Puertos de E/S Digitales}
+
+Los pines del ATmega328P se agrupan en puertos de hasta 8 bits (\texttt{PORTB}, \texttt{PORTC}, \texttt{PORTD}). Cada puerto se controla mediante tres registros de E/S:
+
+\begin{itemize}
+    \item \textbf{\texttt{DDRx} (Data Direction Register):} Configura cada pin como entrada (\texttt{0}) o salida (\texttt{1}).
+    \item \textbf{\texttt{PORTx} (Data Register):} Si el pin es salida, fija su nivel lógico (\texttt{1} = HIGH / 5V, \texttt{0} = LOW / 0V). Si el pin es entrada, un \texttt{1} activa la resistencia de \textit{pull-up} interna.
+    \item \textbf{\texttt{PINx} (Input Pins Address):} Permite leer el estado físico actual del pin. En los AVR modernos (como el ATmega328P), escribir un \texttt{1} lógico en un bit de \texttt{PINx} invierte (\textit{toggle}) el estado de ese pin en \texttt{PORTx}.
+\end{itemize}
+
+\section{Ejemplo Completo: Parpadeo de LED con Subrutina de Retardo}
+
+En un Arduino Uno, el LED integrado se encuentra conectado al pin digital 13, que corresponde al bit 5 del Puerto B (\texttt{PB5}). El siguiente programa configura la pila, declara \texttt{PB5} como salida y alterna su estado utilizando una subrutina de retardo por bucles anidados.
+
+\begin{verbatim}
+; Programa: Parpadeo de LED en PB5 (pin 13 de Arduino Uno)
+; Sintaxis compatible con avr-as / GNU Assembler
+
+.include "m328Pdef.inc"
+
+.org 0x0000
+    RJMP inicio              ; Vector de Reset
+
+inicio:
+    ; 1. Inicializar el puntero de pila (SP) al final de la SRAM
+    LDI r16, lo8(RAMEND)
+    OUT SPL, r16
+    LDI r16, hi8(RAMEND)
+    OUT SPH, r16
+
+    ; 2. Configurar PB5 como salida
+    SBI DDRB, 5
+
+bucle_principal:
+    ; 3. Encender LED
+    SBI PORTB, 5
+    RCALL retardo            ; Llamada a la subrutina de espera
+
+    ; 4. Apagar LED
+    CBI PORTB, 5
+    RCALL retardo            ; Llamada a la subrutina de espera
+
+    RJMP bucle_principal
+
+; ------------------------------------------------------------------
+; Subrutina: retardo
+; Consume ciclos de reloj mediante tres bucles anidados.
+; Preserva los registros utilizados en la pila.
+; ------------------------------------------------------------------
+retardo:
+    PUSH r18                 ; Guardar contexto en la pila
+    PUSH r19
+    PUSH r20
+
+    LDI r18, 41
+ret_lazo1:
+    LDI r19, 150
+ret_lazo2:
+    LDI r20, 128
+ret_lazo3:
+    DEC r20
+    BRNE ret_lazo3
+    DEC r19
+    BRNE ret_lazo2
+    DEC r18
+    BRNE ret_lazo1
+
+    POP r20                  ; Restaurar contexto en orden inverso
+    POP r19
+    POP r18
+    RET
+\end{verbatim}
+
+\end{document}
