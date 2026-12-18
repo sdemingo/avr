@@ -1,22 +1,46 @@
 \documentclass[11pt, a4paper]{article}
 \usepackage[a4paper, margin=2.5cm]{geometry}
-\usepackage{fontspec}
-\usepackage[spanish, bidi=basic, provide=*]{babel}
-\babelprovide[import, onchar=ids fonts]{spanish}
-\babelprovide[import, onchar=ids fonts]{english}
-\babelfont{rm}{Noto Sans}
+\usepackage [utf8]{inputenc}  % Uso de utf8
+\usepackage[T1]{fontenc}
+\usepackage [spanish]{babel}  % Españolización de los entornos
+\usepackage{textcomp}         % Para poder usar €
+\usepackage[official]{eurosym}
 \usepackage{enumitem}
-\setlist[itemize]{label=-}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{amsmath}
 \usepackage{verbatim}
 \usepackage{hyperref}
+\usepackage{upquote}  %% para meter acentos libres en los listings (`)
+\usepackage{listings}
+\usepackage{tcolorbox}  % para mejorar los blockqoutes
 
-\hypersetup{
-    colorlinks=false,
-    pdftitle={Manual Básico de Ensamblador AVR (ATmega328P)}
+
+\colorlet{gris}{gray!40}
+\colorlet{grisOscuro}{gray!80}
+\lstset{frame=lrtb,
+  rulecolor=\color{gris},
+  xleftmargin=1cm,
+  linewidth=1\textwidth,
+  aboveskip=0.7cm,
+  belowskip=0.7cm,
+  showstringspaces=false,
+  columns=flexible,
+  basicstyle={\small\ttfamily},
+  numbers=left,
+  numbersep=10pt,
+  numberstyle={\color{grisOscuro}\small\ttfamily},
+  breaklines=true,
+  breakatwhitespace=true,
+  tabsize=8,
+  showlines=false,
+  numberblanklines=true,
+  literate={á}{{\'a}}1 {ñ}{{\~n}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
 }
+\lstnewenvironment{codigo}
+                  {\renewcommand\lstlistingname{codigo}\lstset{}}
+                  {}
+
 
 \title{Manual Básico de Ensamblador AVR (ATmega328P)}
 \author{Guía de Referencia y Repaso de Arquitectura}
@@ -29,12 +53,39 @@
 
 \section{Arquitectura General y Buses}
 
-El microcontrolador ATmega328P (utilizado en placas como Arduino Uno) pertenece a la familia AVR de 8 bits. Está diseñado bajo una \textbf{arquitectura Harvard modificada} con un conjunto de instrucciones \textbf{RISC} (\textit{Reduced Instruction Set Computer}).
+El microcontrolador ATmega328P (utilizado en placas como Arduino Uno) pertenece
+a la familia AVR de 8 bits. Está diseñado bajo una \textbf{arquitectura Harvard
+  modificada} con un conjunto de instrucciones \textbf{RISC} (\textit{Reduced
+  Instruction Set Computer}). Combina 32 KB (ISP) flash una memoria con la
+capacidad de {\it leer-mientras-escribe}, 1 KB de memoria EEPROM, 2 KB de SRAM,
+23 líneas de E/S de propósito general, 32 registros de proceso general, tres
+temporizadores flexibles/contadores con modo de comparación, interrupciones
+internas y externas, programador de modo USART, una interfaz serial orientada a
+byte de 2 cables, SPI puerto serial, 6-canales 10-bit Conversor A/D (canales en
+TQFP y QFN/MLF packages), temporizador "watchdog" programable con oscilador
+interno, y cinco modos de ahorro de energía seleccionables por software. El
+dispositivo opera entre 1.8 y 5.5 voltios.
 
 \begin{itemize}
-    \item \textbf{Arquitectura Harvard:} A diferencia de la arquitectura von Neumann, la memoria de programa (instrucciones) y la memoria de datos están separadas físicamente y disponen de buses independientes. Esto permite que la CPU lea la siguiente instrucción mientras ejecuta la actual mediante un \textit{pipeline} de dos etapas (\textit{Fetch} y \textit{Execute}). Como resultado, la mayoría de las instrucciones se ejecutan en un único ciclo de reloj.
-    \item \textbf{Arquitectura Modificada:} En una arquitectura Harvard pura el código no podría leer datos guardados en la memoria de programa. AVR modifica esta restricción incorporando instrucciones especiales como \texttt{LPM} (\textit{Load Program Memory}) que permiten leer tablas de constantes almacenadas en la memoria Flash.
-    \item \textbf{Enfoque RISC:} Utiliza un banco de registros amplio (32 registros de propósito general), instrucciones de longitud fija (casi todas de 16 bits) y una arquitectura de carga/almacenamiento (\textit{load/store}), donde la ALU opera únicamente sobre registros y no directamente sobre la memoria RAM.
+    \item \textbf{Arquitectura Harvard:} A diferencia de la arquitectura Von
+      Neumann, la memoria de programa (instrucciones) y la memoria de datos
+      están separadas físicamente y disponen de buses independientes. Esto
+      permite que la CPU lea la siguiente instrucción mientras ejecuta la actual
+      mediante un \textit{pipeline} de dos etapas (\textit{Fetch} y
+      \textit{Execute}). Como resultado, la mayoría de las instrucciones se
+      ejecutan en un único ciclo de reloj.
+
+    \item \textbf{Arquitectura Modificada:} En una arquitectura Harvard pura el
+      código no podría leer datos guardados en la memoria de programa. AVR
+      modifica esta restricción incorporando instrucciones especiales como
+      \texttt{LPM} (\textit{Load Program Memory}) que permiten leer tablas de
+      constantes almacenadas en la memoria Flash.
+
+    \item \textbf{Enfoque RISC:} Utiliza un banco de registros amplio (32
+      registros de propósito general), instrucciones de longitud fija (casi
+      todas de 16 bits) y una arquitectura de carga/almacenamiento
+      (\textit{load/store}), donde la ALU opera únicamente sobre registros y no
+      directamente sobre la memoria RAM.
 \end{itemize}
 
 \subsection{Buses del Sistema}
@@ -254,9 +305,9 @@ Los pines del ATmega328P se agrupan en puertos de hasta 8 bits (\texttt{PORTB}, 
 
 En un Arduino Uno, el LED integrado se encuentra conectado al pin digital 13, que corresponde al bit 5 del Puerto B (\texttt{PB5}). El siguiente programa configura la pila, declara \texttt{PB5} como salida y alterna su estado utilizando una subrutina de retardo por bucles anidados.
 
-\begin{verbatim}
+
+\begin{codigo}
 ; Programa: Parpadeo de LED en PB5 (pin 13 de Arduino Uno)
-; Sintaxis compatible con avr-as / GNU Assembler
 
 .include "m328Pdef.inc"
 
@@ -283,12 +334,11 @@ bucle_principal:
     RCALL retardo            ; Llamada a la subrutina de espera
 
     RJMP bucle_principal
-
-; ------------------------------------------------------------------
+--------------------------------------------
 ; Subrutina: retardo
 ; Consume ciclos de reloj mediante tres bucles anidados.
 ; Preserva los registros utilizados en la pila.
-; ------------------------------------------------------------------
+
 retardo:
     PUSH r18                 ; Guardar contexto en la pila
     PUSH r19
@@ -311,6 +361,37 @@ ret_lazo3:
     POP r19
     POP r18
     RET
-\end{verbatim}
+\end{codigo}
+
+
+
+
+\subsection{Uso de SimulIDE}
+
+Si compilas tu código en ensamblador desde la terminal con \texttt{avr-gcc} /
+\texttt{avr-as} y generas el binario en formato Intel HEX con \texttt{avr-objcopy}:
+
+
+\begin{codigo}
+avr-gcc -mmcu=atmega328p -nostdlib blink.S -o blink.elf
+avr-objcopy -O ihex -R .eeprom blink.elf blink.hex
+\end{codigo}
+
+En SimulIDE solo deberías arrastrar un componente ATmega328P (o directamente un
+Arduino Uno) al circuito. Hacer clic derecho sobre él → Load Firmware y
+seleccionar tu \texttt{blink.hex}. Por último, pulsar Play y ver el resultado en el
+circuito (LEDs, pulsadores, osciloscopio, monitor serie, etc.).
+
+Además, SimulIDE incluye un editor integrado con soporte para AVR. Puedes escribir el
+\texttt{.asm} o \texttt{.S}, compilar con un botón y cargar el firmware sin salir de
+la ventana. Para programas cortos y pruebas rápidas es muy cómodo.
+
+
+
+
+
+
+
+
 
 \end{document}

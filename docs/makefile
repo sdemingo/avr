@@ -1,5 +1,5 @@
 all:
-	latexmk -p manual.tex
+	latexmk -pdf manual.tex
 
 clean:
 	latexmk -c
