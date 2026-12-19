@@ -90,7 +90,7 @@
 \tableofcontents
 \newpage
 
-\section{Arquitectura General y Buses}
+\section{Arquitectura General}
 
 El microcontrolador ATmega328P (utilizado en placas como Arduino Uno) pertenece
 a la familia AVR de 8 bits. Está diseñado bajo una \textbf{arquitectura Harvard
@@ -152,7 +152,7 @@ La comunicación interna del microcontrolador se realiza a través de cuatro bus
 
 
 
-\section{Memoria}
+\subsection{Memoria}
 
 El ATmega328P dispone de tres espacios de memoria físicamente independientes:
 
@@ -175,13 +175,16 @@ configuración hardware de fusibles (que define el tamaño y la dirección base 
 la sección de arranque) y reglas del enlazador / direcciones de memoria (donde
 se coloca el código del programa y el {\it boot loader}). Los fusibles que
 permiten esta manipulación son \texttt{BOOTSZ1:BOOTSZ0} y \texttt{BOOTRST} o
-vector de reset que determina donde empieza a ejecutar la CPU tras un reset. Al
-encender o reiniciar el microcontrolador, el Contador de Programa (\texttt{PC})
-se posiciona automáticamente en la dirección \texttt{0x0000} (vector de
-\textit{Reset}). Las primeras direcciones de la Flash (\texttt{0x0000} a
-\texttt{0x0033} en el ATmega328P) están reservadas para la \textbf{tabla de
-  vectores de interrupción}. En cada vector suele colocarse una instrucción de
-salto (\texttt{JMP} o \texttt{RJMP}) hacia la rutina de servicio
+vector de reset que determina donde empieza a ejecutar la CPU tras un
+reset. Obviamente, al dar mas espacio al {\it boot loader} menos espacio tendrá
+el programa. En un ecosistema Arduino UNO, por ejemplo, se suele configurar 512
+bytes (256 palabras) para el {\it boot loader} y 32.256 bytes para el
+programa. Al encender o reiniciar el microcontrolador, el Contador de Programa
+(\texttt{PC}) se posiciona automáticamente en la dirección \texttt{0x0000}
+(vector de \textit{Reset}). Las primeras direcciones de la Flash
+(\texttt{0x0000} a \texttt{0x0033} en el ATmega328P) están reservadas para la
+\textbf{tabla de vectores de interrupción}. En cada vector suele colocarse una
+instrucción de salto (\texttt{JMP} o \texttt{RJMP}) hacia la rutina de servicio
 correspondiente. El {\it boot loader} suele situarse en la parte alta de la
 memoria.
 
@@ -245,29 +248,25 @@ operación. No está mapeada en el bus de datos general; su lectura y escritura 
 realiza de forma controlada mediante tres registros de E/S específicos:
 \texttt{EEAR} (dirección), \texttt{EEDR} (dato) y \texttt{EECR} (control).
 
-\section{Registros del Procesador}
 
-\subsection{Banco de Registros de Propósito General (\texttt{r0}--\texttt{r31})}
+\subsection{Procesador}
 
-La CPU cuenta con 32 registros de 8 bits conectados directamente a la ALU:
-
-\begin{itemize}
-    \item \textbf{\texttt{r0}--\texttt{r15} (registros bajos):} No pueden utilizarse con instrucciones que operen con constantes inmediatas (como \texttt{LDI}, \texttt{CPI}, \texttt{SUBI}, \texttt{ANDI} u \texttt{ORI}). El registro \texttt{r0} se utiliza además como destino implícito en la instrucción \texttt{LPM} (sin operandos) y junto con \texttt{r1} almacena el resultado de 16 bits de las multiplicaciones (\texttt{MUL}).
-    \item \textbf{\texttt{r16}--\texttt{r31} (registros altos):} Admiten todas las instrucciones del repertorio, incluidas aquellas con valores inmediatos.
-    \item \textbf{Punteros de índice de 16 bits (\texttt{X}, \texttt{Y}, \texttt{Z}):} Los últimos seis registros pueden emparejarse para formar tres punteros de 16 bits:
-    \begin{itemize}
-        \item \texttt{X} = \texttt{r27:r26} (\texttt{XH:XL})
-        \item \texttt{Y} = \texttt{r29:r28} (\texttt{YH:YL}) --- Permite direccionamiento con desplazamiento (\textit{offset}).
-        \item \texttt{Z} = \texttt{r31:r30} (\texttt{ZH:ZL}) --- Es el único puntero que puede leer de la memoria Flash (\texttt{LPM}) y realizar saltos indirectos (\texttt{IJMP}, \texttt{ICALL}).
-    \end{itemize}
-\end{itemize}
-
-\subsection{Registros Especiales de la CPU}
-
+El procesador ATmega328 puede llegar a los 20Mhz de trabajo aunque en su régimen
+básico ofrece 16Mhz. Posee 32 registros generales conectados con la ALU de los
+que hablaremos más tarde. También tiene tres registros particulares para
+funciones concretas:
 \begin{enumerate}
-    \item \textbf{Contador de Programa (\texttt{PC}):} Registro de 14 bits (en ATmega328P) que apunta a la siguiente instrucción a ejecutar en la memoria Flash.
-    \item \textbf{Puntero de Pila (\texttt{SP}):} Registro de 16 bits dividido en dos registros de E/S de 8 bits: \texttt{SPH} (parte alta) y \texttt{SPL} (parte baja).
-    \item \textbf{Registro de Estado (\texttt{SREG}):} Registro de 8 bits que almacena los indicadores (\textit{flags}) actualizados tras las operaciones de la ALU:
+    \item \textbf{Contador de Programa (\texttt{PC}):} Registro de 14 bits que
+      apunta a la siguiente instrucción a ejecutar en la memoria Flash.
+    \item \textbf{Puntero de Pila (\texttt{SP}):} Registro de 16 bits dividido
+      en dos registros de E/S de 8 bits: \texttt{SPH} (parte alta) y
+      \texttt{SPL} (parte baja).
+    \item \textbf{Registro de Estado (\texttt{SREG}):} Registro de 8 bits que
+      almacena los indicadores (\textit{flags}) actualizados tras la última
+      operación realizada por la ALU. Al entrar una interrupción puede borrarse
+      y si queremos mantenerlo deberemos conservarlo vía software. A
+      continuación se muestra una tabla con los diferentes valores que podemos
+      encontrar en cada uno de sus bits:
 \end{enumerate}
 
 \begin{center}
@@ -287,7 +286,43 @@ La CPU cuenta con 32 registros de 8 bits conectados directamente a la ALU:
 \end{tabularx}
 \end{center}
 
-\section{Modos de Direccionamiento}
+
+
+Además, la CPU cuenta con 32 registros de 8 bits conectados directamente a la
+ALU y que se encuentran mapeado junto con la SRAM explicada en el apartado
+anterior. A continuación se detallan las características de todos ellos:
+
+\begin{itemize}
+    \item \textbf{\texttt{r0}--\texttt{r15} (registros bajos):} No pueden utilizarse con instrucciones que operen con constantes inmediatas (como \texttt{LDI}, \texttt{CPI}, \texttt{SUBI}, \texttt{ANDI} u \texttt{ORI}). El registro \texttt{r0} se utiliza además como destino implícito en la instrucción \texttt{LPM} (sin operandos) y junto con \texttt{r1} almacena el resultado de 16 bits de las multiplicaciones (\texttt{MUL}).
+    \item \textbf{\texttt{r16}--\texttt{r31} (registros altos):} Admiten todas
+      las instrucciones del repertorio, incluidas aquellas con valores
+      inmediatos.
+\end{itemize}
+
+
+Los seis últimos registros del banco pueden emparejarse dos a dos de la forma
+que se muestra a continuación. De esta forma conseguimos hasta tres registros de
+16 bits. Son los llamados registros \texttt{X}, \texttt{Y}, \texttt{Z}). Con 16
+bits puedes direccionar hasta $2^{16} = 65.536$ posiciones ($64\text{ K}$), que
+sobran para las $16\text{ K}$ palabras de Flash del ATmega328P, pero la razón
+arquitectónica es dar punteros reales de 16 bits a un núcleo de 8 bits para
+recorrer arrays, structs, buffers y marcos de pila en SRAM sin hacer sumas de
+acarreo a mano en cada acceso.
+
+\begin{itemize}
+\item Registro \texttt{X} = \texttt{r27:r26} (\texttt{XH:XL}): Puntero para datos (SRAM)
+\item Registro \texttt{Y} = \texttt{r29:r28} (\texttt{YH:YL}): Puntero para datos
+  (SRAM). Permite direccionamiento con desplazamiento (\textit{offset}).
+\item Registro \texttt{Z} = \texttt{r31:r30} (\texttt{ZH:ZL}): Puntero para datos
+  (SRAM) cuando usemos \texttt{LDD} o \texttt{STD} y también es el único puntero que puede leer de la memoria Flash (\texttt{LPM}) y realizar saltos indirectos (\texttt{IJMP}, \texttt{ICALL}).
+\end{itemize}
+
+
+
+
+
+
+\subsection{Modos de Direccionamiento}
 
 Los modos de direccionamiento definen cómo la instrucción localiza los operandos con los que va a trabajar:
 

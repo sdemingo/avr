@@ -1,4 +1,5 @@
 
+*.hex
 *.pdf
 
 ## Ignoring LaTeX files
