@@ -300,7 +300,7 @@ anterior. A continuación se detallan las características de todos ellos:
 \end{itemize}
 
 
-Los seis últimos registros del banco pueden emparejarse dos a dos de la forma
+Los {\bf seis últimos registros del banco} pueden emparejarse dos a dos de la forma
 que se muestra a continuación. De esta forma conseguimos hasta tres registros de
 16 bits. Son los llamados registros \texttt{X}, \texttt{Y}, \texttt{Z}). Con 16
 bits puedes direccionar hasta $2^{16} = 65.536$ posiciones ($64\text{ K}$), que
@@ -320,9 +320,14 @@ acarreo a mano en cada acceso.
 
 
 
+\section{Programación}
 
 
-\subsection{Modos de Direccionamiento}
+La sintaxis del ensamblador AVR sigue el formato Intel: 
+
+\begin{center}
+\texttt{INSTRUCCIÓN Destino, Origen}.
+\end{center}
 
 Los modos de direccionamiento definen cómo la instrucción localiza los operandos con los que va a trabajar:
 
@@ -338,15 +343,72 @@ Los modos de direccionamiento definen cómo la instrucción localiza los operand
     \item \textbf{Relativo al PC:} Utilizado en saltos relativos (\texttt{RJMP}, \texttt{RCALL}, \texttt{BRNE}), donde el destino se calcula sumando un desplazamiento con signo al valor actual del \texttt{PC}.
 \end{itemize}
 
-\section{Repertorio de Instrucciones Básicas}
 
-La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Destino, Origen}.
+Respecto a los puertos de E/S del ATmega328P se agrupan en puertos de hasta 8
+bits llamados (\texttt{PORTB}, \texttt{PORTC}, \texttt{PORTD}). Cada uno de
+estos puertos agrupa varios pines de E/S del propio chip. En total la GPIO está
+compuesta por 23 pines que se reparten entre estos puertos de la siguiente
+manera:
 
-\subsection{Transferencia de Datos y Memoria}
+\begin{itemize}
+\item {\bf Puerto B}: Tiene 8 líneas, de \texttt{PB0} a \texttt{PB7} (El
+  \texttt{PB5} es el «builtin led» de Arduino UNO.
+
+\item {\bf Puerto C}: Tiene 7 líneas, de \texttt{PC0} a
+  \texttt{PC6}. Corresponden a las entradas analógicas (de \texttt{A0} a
+  \texttt{A5}) más el pin de \texttt{RESET} en \texttt{PC6}.
+
+\item {\bf Puerto D}: Tiene 8 líneas. de \texttt{PD0} a \texttt{PC7}. En este se
+  incluyen \texttt{RX / TX} que se corresponden a \texttt{PD0 / PD1} y las
+  interrupciones internas.
+\end{itemize}
+
+
+
+Cada puerto se
+controla mediante tres registros. Con estos registros se deciden parámetros como
+si el pin es entrada o salida, qué tensión emite o qué estado físico se está
+leyendo en el patillaje. El esquema de estos registros para cada puerto se
+muestra a continuación, donde \texttt{x} será \texttt{A},\texttt{B} o \texttt{C}:
+
+\begin{itemize}
+    \item \textbf{\texttt{DDRx} (Data Direction Register):} Configura cada pin como entrada (\texttt{0}) o salida (\texttt{1}).
+    \item \textbf{\texttt{PORTx} (Data Register):} Si el pin es salida, fija su nivel lógico (\texttt{1} = HIGH / 5V, \texttt{0} = LOW / 0V). Si el pin es entrada, un \texttt{1} activa la resistencia de \textit{pull-up} interna.
+    \item \textbf{\texttt{PINx} (Input Pins Address):} Permite leer el estado físico actual del pin.
+\end{itemize}
+
+
+De esta forma, para configurar un pin podemos combinar los registros
+\texttt{DDRx} y \texttt{PORTx} de un mismo pin:
+
+\begin{enumerate}
+\item Salida a nivel bajo (\texttt{DDR=1}, \texttt{PORT=0}): El driver conecta
+  el pin a masa (\texttt{GND}) y puede drenar corriente.
+
+\item Salida a nivel alto (\texttt{DDR=1}, \texttt{PORT=1}): El driver conecta el pin a \texttt{VCC} y entrega corriente.
+
+\item Entrada flotante / alta impedancia (\texttt{DDR=0}, \texttt{PORT=0}): El pin queda desconectado del driver interno; muy sensible a ruido si no hay resistencia externa.
+
+\item Entrada con pull-up interno (\texttt{DDR=0}, \texttt{PORT=1}): Se conecta una resistencia interna hacia \texttt{VCC}, ideal para pulsadores a masa sin componentes extra.
+\end{enumerate}
+
+
+
+%%%
+%%% Describir el uso de macros para referirnos a estos registros por sencillez
+%%%
+
+
+
+
+
+\subsection{Repertorio básico de instrucciones}
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
+\multicolumn{3}{c}{\textbf{Transferencia de datos y memoria}} \\
+\midrule
 \textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
 \midrule
 \texttt{LDI Rd, K} & \texttt{LDI r16, 0xFF} & Carga una constante \texttt{K} (0--255) en \texttt{Rd} (\texttt{r16}--\texttt{r31}). \\
@@ -362,11 +424,15 @@ La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Des
 \end{tabularx}
 \end{center}
 
-\subsection{Aritméticas y Lógicas}
+
+
+
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
+\multicolumn{3}{c}{\textbf{Aritméticas y lógicas}} \\
+\midrule
 \textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
 \midrule
 \texttt{ADD Rd, Rr} & \texttt{ADD r16, r17} & Suma \texttt{Rd = Rd + Rr}. \\
@@ -385,11 +451,14 @@ La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Des
 \end{tabularx}
 \end{center}
 
-\subsection{Manipulación de Bits}
+
+
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
+\multicolumn{3}{c}{\textbf{Manipulación de bits}} \\
+\midrule
 \textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
 \midrule
 \texttt{SBI P, b} & \texttt{SBI PORTB, 5} & Pone a \texttt{1} el bit \texttt{b} en un registro de E/S (\texttt{0x00}--\texttt{0x1F}). \\
@@ -401,11 +470,15 @@ La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Des
 \end{tabularx}
 \end{center}
 
-\subsection{Control de Flujo y Subrutinas}
+
+
+
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
+\multicolumn{3}{c}{\textbf{Control de flujo y subrutinas}} \\
+\midrule
 \textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
 \midrule
 \texttt{RJMP k} & \texttt{RJMP bucle} & Salto relativo incondicional ($\pm 2\text{K}$ palabras). \\
@@ -421,11 +494,14 @@ La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Des
 \end{tabularx}
 \end{center}
 
-\subsection{Gestión de Pila y Sistema}
+
+
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
+\multicolumn{3}{c}{\textbf{Gestión de la pila y sistema}} \\
+\midrule
 \textbf{Instrucción} & \textbf{Ejemplo} & \textbf{Descripción} \\
 \midrule
 \texttt{PUSH Rr} & \texttt{PUSH r16} & Guarda \texttt{Rr} en la pila y decrementa \texttt{SP}. \\
@@ -437,15 +513,8 @@ La sintaxis del ensamblador AVR sigue el formato Intel: \texttt{INSTRUCCIÓN Des
 \end{tabularx}
 \end{center}
 
-\section{Manejo de Puertos de E/S Digitales}
 
-Los pines del ATmega328P se agrupan en puertos de hasta 8 bits (\texttt{PORTB}, \texttt{PORTC}, \texttt{PORTD}). Cada puerto se controla mediante tres registros de E/S:
 
-\begin{itemize}
-    \item \textbf{\texttt{DDRx} (Data Direction Register):} Configura cada pin como entrada (\texttt{0}) o salida (\texttt{1}).
-    \item \textbf{\texttt{PORTx} (Data Register):} Si el pin es salida, fija su nivel lógico (\texttt{1} = HIGH / 5V, \texttt{0} = LOW / 0V). Si el pin es entrada, un \texttt{1} activa la resistencia de \textit{pull-up} interna.
-    \item \textbf{\texttt{PINx} (Input Pins Address):} Permite leer el estado físico actual del pin. En los AVR modernos (como el ATmega328P), escribir un \texttt{1} lógico en un bit de \texttt{PINx} invierte (\textit{toggle}) el estado de ese pin en \texttt{PORTx}.
-\end{itemize}
 
 \section{Ejemplo Completo: Parpadeo de LED con Subrutina de Retardo}
 
