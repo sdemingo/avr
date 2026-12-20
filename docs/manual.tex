@@ -81,7 +81,7 @@
 
 
 
-\title{Manual Básico de Ensamblador AVR (ATmega328P)}
+\title{Guía rápida de Ensamblador AVR (ATmega328P)}
 \author{Sergio de Mingo}
 \date{}
 
@@ -219,7 +219,7 @@ variables globales, locales, punteros de pila y parámetros de funciones.
 \begin{figure}[h]
 \centering
 \includegraphics[scale=0.5]{img/sram.png}
-\caption{Mapa de la memoria SRAM}
+\caption{Mapa de la memoria SRAM}\label{memoria}
 \end{figure}
 
 
@@ -365,17 +365,29 @@ manera:
 
 
 
-Cada puerto se
-controla mediante tres registros. Con estos registros se deciden parámetros como
-si el pin es entrada o salida, qué tensión emite o qué estado físico se está
-leyendo en el patillaje. El esquema de estos registros para cada puerto se
-muestra a continuación, donde \texttt{x} será \texttt{A},\texttt{B} o \texttt{C}:
+Cada puerto se controla mediante tres registros. Con estos registros se deciden
+parámetros como si el pin es entrada o salida, qué tensión emite o qué estado
+físico se está leyendo en el patillaje. El esquema de estos registros para cada
+puerto se muestra a continuación, donde \texttt{x} será \texttt{A},\texttt{B} o
+\texttt{C}:
 
 \begin{itemize}
     \item \textbf{\texttt{DDRx} (Data Direction Register):} Configura cada pin como entrada (\texttt{0}) o salida (\texttt{1}).
     \item \textbf{\texttt{PORTx} (Data Register):} Si el pin es salida, fija su nivel lógico (\texttt{1} = HIGH / 5V, \texttt{0} = LOW / 0V). Si el pin es entrada, un \texttt{1} activa la resistencia de \textit{pull-up} interna.
     \item \textbf{\texttt{PINx} (Input Pins Address):} Permite leer el estado físico actual del pin.
 \end{itemize}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Puerto} & \textbf{PINx} & \textbf{DDRx} & \textbf{PORTx} \\
+\midrule
+Puerto B & \texttt{0x03} & \texttt{0x04} & \texttt{0x05} \\
+Puerto C & \texttt{0x06} & \texttt{0x07} & \texttt{0x08} \\
+Puerto D & \texttt{0x09} & \texttt{0x0A} & \texttt{0x0B} \\
+\bottomrule
+\end{tabular}
+\end{center}
 
 
 De esta forma, para configurar un pin podemos combinar los registros
@@ -393,10 +405,34 @@ De esta forma, para configurar un pin podemos combinar los registros
 \end{enumerate}
 
 
+A la hora de acceder a estos registros hemos de tener en cuenta lo
+siguiente. Recordemos lo visto anteriormente sobre memoria (ver figura
+\ref*{memoria}) donde se decía que los primeros 32 registros están entre las
+direcciones {\texttt{0x0000 - 0x001F} y los de E/S son los siguientes 64
+  registros, ubicados entre {\texttt{0x0020 - 0x005F}. El problema es que las
+    instrucciones de manipulación de bits \texttt{SBI}, \texttt{CBI},
+    \texttt{IN} y \texttt{OUT} no tienen espacio para usar números grandes y
+    solo pueden direccionar direcciones entre la 0 y la 63 (\texttt{0x00} a
+    \texttt{0x3F}). Así que la CPU asume que, si usas \texttt{SBI} o
+    \texttt{CBI}, ya sabes que estás en el bloque de E/S y le suma \texttt{0x20}
+    por dentro. Por ejemplo, si usas \texttt{SBI} para acceder a \texttt{DDRD},
+    en lugar de acceder a la posición \texttt{0x0A}, le sumará \texttt{0x20}
+    automáticamente accediendo a las \texttt{0x2A}. Si usas \texttt{LDS} o
+    \texttt{STS} que son instrucciones que manejan todo el mapa de memoria debes
+    usar su dirección global, en este caso \texttt{0x002A} directamente. Para
+    evitar esta confusión podemos usar las macros \texttt{\_SFR\_IO\_ADDR()} y
+    \texttt{\_SFR\_MEM\_ADDR()} a las que le pasaremos la etiqueta de la
+    dirección que queremos usar, por ejemplo \texttt{DDRD} y nos retornarán la
+    dirección corta en primer lugar o la dirección larga con la suma ya hecha en
+    segundo lugar. Por ejemplo, para limpiar el bit 2 de DDRD podemos usar
+    cualquiera de las dos instrucciones siguientes:
 
-%%%
-%%% Describir el uso de macros para referirnos a estos registros por sencillez
-%%%
+\begin{codigo}
+cbi _SFR_IO_ADDR(DDRD), PD2       ; usa la dirección corta 0x0A
+cbi 0x0A, 2                       ; lo mismo pero sin macro
+\end{codigo}
+
+
 
 
 
@@ -515,97 +551,135 @@ De esta forma, para configurar un pin podemos combinar los registros
 
 
 
+\section{Entorno y ejecución}
 
-\section{Ejemplo Completo: Parpadeo de LED con Subrutina de Retardo}
-
-En un Arduino Uno, el LED integrado se encuentra conectado al pin digital 13, que corresponde al bit 5 del Puerto B (\texttt{PB5}). El siguiente programa configura la pila, declara \texttt{PB5} como salida y alterna su estado utilizando una subrutina de retardo por bucles anidados.
-
+Lo primero que necesitamos es tener instalado el entorno de programación de
+Arduino IDE y lo recomendable es tener los ejecutables de AVR dentro de nuestro
+PATH. Estos ejecutables probablemente se encuentren instalados dentro de nuestro
+directorio personal\footnote{Normalmente en
+\texttt{~/.arduino15/packages/arduino/tools/avr-gcc/7.3.0-atmel3.6.1-arduino7/bin}
+u otra ruta similar}. Podemos crear un primer y sencillo programa que
+simplemente encienda el led integrado en la placa Arduino con un código similar
+a este:
 
 \begin{codigo}
-; Programa: Parpadeo de LED en PB5 (pin 13 de Arduino Uno)
+#include <avr/io.h>
 
-.include "m328Pdef.inc"
+.section .text
+.global main
 
-.org 0x0000
-    RJMP inicio              ; Vector de Reset
+main:
+    sbi _SFR_IO_ADDR(DDRB), PB5     ; PB5 como salida (LED integrado)
+    sbi _SFR_IO_ADDR(PORTB), PB5    ; Pone PB5 a nivel ALTO (encendido)
 
-inicio:
-    ; 1. Inicializar el puntero de pila (SP) al final de la SRAM
-    LDI r16, lo8(RAMEND)
-    OUT SPL, r16
-    LDI r16, hi8(RAMEND)
-    OUT SPH, r16
+bucle:
+    rjmp bucle 
+\end{codigo}
 
-    ; 2. Configurar PB5 como salida
-    SBI DDRB, 5
+Luego hemos de realizar en ensamblado y el compilado final a código máquina
+antes de poder enviarlo a la placa con los siguientes comandos:
 
-bucle_principal:
-    ; 3. Encender LED
-    SBI PORTB, 5
-    RCALL retardo            ; Llamada a la subrutina de espera
-
-    ; 4. Apagar LED
-    CBI PORTB, 5
-    RCALL retardo            ; Llamada a la subrutina de espera
-
-    RJMP bucle_principal
---------------------------------------------
-; Subrutina: retardo
-; Consume ciclos de reloj mediante tres bucles anidados.
-; Preserva los registros utilizados en la pila.
-
-retardo:
-    PUSH r18                 ; Guardar contexto en la pila
-    PUSH r19
-    PUSH r20
-
-    LDI r18, 41
-ret_lazo1:
-    LDI r19, 150
-ret_lazo2:
-    LDI r20, 128
-ret_lazo3:
-    DEC r20
-    BRNE ret_lazo3
-    DEC r19
-    BRNE ret_lazo2
-    DEC r18
-    BRNE ret_lazo1
-
-    POP r20                  ; Restaurar contexto en orden inverso
-    POP r19
-    POP r18
-    RET
+\begin{codigo}
+$ avr-gcc -mmcu=atmega328p -nostdlib primero.S -o primero.elf
+$ avr-objcopy -O ihex -R .eeprom primero.elf primero.hex
 \end{codigo}
 
 
 
 
-\subsection{Uso de SimulIDE}
 
-Si compilas tu código en ensamblador desde la terminal con \texttt{avr-gcc} /
-\texttt{avr-as} y generas el binario en formato Intel HEX con \texttt{avr-objcopy}:
+%% \section{Ejemplo Completo: Parpadeo de LED con Subrutina de Retardo}
 
-
-\begin{codigo}
-avr-gcc -mmcu=atmega328p -nostdlib blink.S -o blink.elf
-avr-objcopy -O ihex -R .eeprom blink.elf blink.hex
-\end{codigo}
-
-En SimulIDE solo deberías arrastrar un componente ATmega328P (o directamente un
-Arduino Uno) al circuito. Hacer clic derecho sobre él → Load Firmware y
-seleccionar tu \texttt{blink.hex}. Por último, pulsar Play y ver el resultado en el
-circuito (LEDs, pulsadores, osciloscopio, monitor serie, etc.).
-
-Además, SimulIDE incluye un editor integrado con soporte para AVR. Puedes escribir el
-\texttt{.asm} o \texttt{.S}, compilar con un botón y cargar el firmware sin salir de
-la ventana. Para programas cortos y pruebas rápidas es muy cómodo.
+%% En un Arduino Uno, el LED integrado se encuentra conectado al pin digital 13, que corresponde al bit 5 del Puerto B (\texttt{PB5}). El siguiente programa configura la pila, declara \texttt{PB5} como salida y alterna su estado utilizando una subrutina de retardo por bucles anidados.
 
 
+%% \begin{codigo}
+%% ; Programa: Parpadeo de LED en PB5 (pin 13 de Arduino Uno)
+
+%% .include "m328Pdef.inc"
+
+%% .org 0x0000
+%%     RJMP inicio              ; Vector de Reset
+
+%% inicio:
+%%     ; 1. Inicializar el puntero de pila (SP) al final de la SRAM
+%%     LDI r16, lo8(RAMEND)
+%%     OUT SPL, r16
+%%     LDI r16, hi8(RAMEND)
+%%     OUT SPH, r16
+
+%%     ; 2. Configurar PB5 como salida
+%%     SBI DDRB, 5
+
+%% bucle_principal:
+%%     ; 3. Encender LED
+%%     SBI PORTB, 5
+%%     RCALL retardo            ; Llamada a la subrutina de espera
+
+%%     ; 4. Apagar LED
+%%     CBI PORTB, 5
+%%     RCALL retardo            ; Llamada a la subrutina de espera
+
+%%     RJMP bucle_principal
+%% --------------------------------------------
+%% ; Subrutina: retardo
+%% ; Consume ciclos de reloj mediante tres bucles anidados.
+%% ; Preserva los registros utilizados en la pila.
+
+%% retardo:
+%%     PUSH r18                 ; Guardar contexto en la pila
+%%     PUSH r19
+%%     PUSH r20
+
+%%     LDI r18, 41
+%% ret_lazo1:
+%%     LDI r19, 150
+%% ret_lazo2:
+%%     LDI r20, 128
+%% ret_lazo3:
+%%     DEC r20
+%%     BRNE ret_lazo3
+%%     DEC r19
+%%     BRNE ret_lazo2
+%%     DEC r18
+%%     BRNE ret_lazo1
+
+%%     POP r20                  ; Restaurar contexto en orden inverso
+%%     POP r19
+%%     POP r18
+%%     RET
+%% \end{codigo}
 
 
 
 
+%% \subsection{Uso de SimulIDE}
+
+%% Si compilas tu código en ensamblador desde la terminal con \texttt{avr-gcc} /
+%% \texttt{avr-as} y generas el binario en formato Intel HEX con \texttt{avr-objcopy}:
+
+
+%% \begin{codigo}
+%% avr-gcc -mmcu=atmega328p -nostdlib blink.S -o blink.elf
+%% avr-objcopy -O ihex -R .eeprom blink.elf blink.hex
+%% \end{codigo}
+
+%% En SimulIDE solo deberías arrastrar un componente ATmega328P (o directamente un
+%% Arduino Uno) al circuito. Hacer clic derecho sobre él → Load Firmware y
+%% seleccionar tu \texttt{blink.hex}. Por último, pulsar Play y ver el resultado en el
+%% circuito (LEDs, pulsadores, osciloscopio, monitor serie, etc.).
+
+%% Además, SimulIDE incluye un editor integrado con soporte para AVR. Puedes escribir el
+%% \texttt{.asm} o \texttt{.S}, compilar con un botón y cargar el firmware sin salir de
+%% la ventana. Para programas cortos y pruebas rápidas es muy cómodo.
+
+
+
+\thispagestyle{empty}
+\begin{figure}[h]
+  \centering \includegraphics[scale=0.80,angle=90]{es
+./img/patillaje-arduino.png}
+\end{figure}
 
 
 
