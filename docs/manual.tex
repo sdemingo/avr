@@ -266,10 +266,11 @@ funciones concretas:
       operación realizada por la ALU. Al entrar una interrupción puede borrarse
       y si queremos mantenerlo deberemos conservarlo vía software. A
       continuación se muestra una tabla con los diferentes valores que podemos
-      encontrar en cada uno de sus bits:
+      encontrar en cada uno de sus bits. Ver tabla \ref*{sreg}.
 \end{enumerate}
 
-\begin{center}
+
+\begin{figure}[h]
 \begin{tabularx}{\textwidth}{c c l X}
 \toprule
 \textbf{Bit} & \textbf{Flag} & \textbf{Nombre} & \textbf{Descripción} \\
@@ -284,7 +285,8 @@ funciones concretas:
 0 & \texttt{C} & Carry & Acarreo o préstamo en operaciones aritméticas y rotaciones. \\
 \bottomrule
 \end{tabularx}
-\end{center}
+\caption{Composición del registro de estado (\texttt{SGREG})}\label{sreg}
+\end{figure}
 
 
 
@@ -319,6 +321,99 @@ acarreo a mano en cada acceso.
 
 
 
+\subsection{Relojes y temporizadores}\label{timers}
+
+Un \textbf{Timer} (temporizador) en el \textbf{ATmega328P} es un contador
+hardware independiente de la CPU que va sumando $+1$ a un registro
+(\texttt{TCNTn}) a partir de una señal de reloj. Permite medir tiempos,
+generar retardos o sacar señales PWM sin quemar ciclos de reloj en bucles
+\texttt{nop}. El microcontrolador dispone de tres unidades:
+\begin{itemize}
+  \item \textbf{Timer0 (8 bits):} rango $0\text{--}255$. Habitual en PWM
+    (\texttt{PD5}/\texttt{PD6}) y bases de tiempo cortas.
+  \item \textbf{Timer1 (16 bits):} rango $0\text{--}65535$. Adecuado para
+    retardos largos y precisos (p.\,ej., 1~segundo exacto).
+  \item \textbf{Timer2 (8 bits):} rango $0\text{--}255$. Similar a Timer0, con
+    modos de reloj as\'incrono en determinados montajes.
+\end{itemize}
+
+
+El Timer no tiene por qué contar directamente los $16\text{ MHz}$ de la placa;
+pasa por un \textbf{prescaler} (divisor de frecuencia). Un preescaler
+(prescaler) es un divisor de frecuencia hardware colocado delante de un Timer
+para reducir la velocidad a la que avanza su contador. En lugar de dejar pasar
+todos los pulsos del reloj del sistema, solo deja pasar uno de cada $N$
+pulsos. De esa forma se llega al desborde del registro (valor de \texttt{TOP})
+donde se suman los {\it ticks} en más tiempo. Es algo similar a un engranaje
+reductor en un reloj mecánico o en una bicicleta: el motor gira rapidísimo, pero
+el eje de salida avanza despacio para que puedas medir intervalos largos sin que
+se agote enseguida. Los valores de $N$ suelen estar entre 1, 8, 64, 256 o 1024.
+
+
+\[
+\text{tick} = \frac{f_{\text{CPU}}}{\text{Prescaler}}, \qquad
+T_{\text{desborde}} = \frac{\text{TOP} + 1}{\text{tick}}
+\]
+
+
+Veamos un ejemplo del \textbf{Timer1} a $16\text{ MHz}$ y prescaler $1024$ para
+calcular intervalos de 1 segundo:
+\begin{itemize}
+  \item El $\text{tick} = \frac{16\,000\,000}{1024} = 15\,625\text{ Hz}$ (cada incremento tarda $64\,\mu\text{s}$).
+  \item Para $1\text{ s}$ exacto se requieren $15\,625$ ticks, es decir, \texttt{OCR1A = 15624} (conteo desde $0$).
+\end{itemize}
+
+
+Los modos de operación (controlados por los bits \texttt{WGM} —{\it Waveform
+  Generation Mode}— de cada timer) definen cómo cuenta \texttt{TCNTn}, cuál es
+su valor máximo (el valor de desbordamiento) y qué ocurre en los pines de salida
+(\texttt{OCnA/OCnB}) y en las banderas al llegar a ese límite.
+
+\begin{description}
+  \item[Normal:] \texttt{TCNTn} sube hasta el máximo (\texttt{0xFF} o
+    \texttt{0xFFFF}), desborda a $0$ y activa la bandera \texttt{TOVn}.
+  \item[CTC (\emph{Clear Timer on Compare Match}):] \texttt{TCNTn} sube hasta
+    igualar \texttt{OCRnA} (o \texttt{OCRnB}), se reinicia a $0$ y activa
+    \texttt{OCFnA}. Es el modo más cómodo para retardos exactos.
+  \item[PWM (\emph{Fast} / \emph{Phase Correct}):] compara \texttt{TCNTn} con
+    \texttt{OCRnA}/\texttt{OCRnB} para generar pulsos de ciclo de trabajo
+    variable por los pines \texttt{OCnx}.
+\end{description}
+
+
+A continuación listamos a modo de resumen registros clave más importantes para
+trabajar con timers y temporizadores:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+  \toprule
+  Registro & Función principal \\
+  \midrule
+  \texttt{TCCRnA} / \texttt{TCCRnB} & Seleccionan modo (Normal, CTC, PWM) y \emph{prescaler}; al escribir \texttt{CSn2:0} arranca la cuenta. \\
+  \texttt{TCNTn} & Valor actual del contador. En 16 bits (Timer1): escribir \texttt{TCNT1H} antes que \texttt{TCNT1L}; leer \texttt{TCNT1L} antes que \texttt{TCNT1H}. \\
+  \texttt{OCRnA} / \texttt{OCRnB} & Valor objetivo de comparaci\'on para CTC o PWM. \\
+  \texttt{TIFR1} & Banderas por \emph{polling}. \texttt{OCF1A} se activa al alcanzar \texttt{OCR1A} y se limpia escribiendo un $1$ l\'ogico. \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 \section{Programación}
 
@@ -343,6 +438,7 @@ Los modos de direccionamiento definen cómo la instrucción localiza los operand
     \item \textbf{Relativo al PC:} Utilizado en saltos relativos (\texttt{RJMP}, \texttt{RCALL}, \texttt{BRNE}), donde el destino se calcula sumando un desplazamiento con signo al valor actual del \texttt{PC}.
 \end{itemize}
 
+\subsection{Puertos de E/S}
 
 Respecto a los puertos de E/S del ATmega328P se agrupan en puertos de hasta 8
 bits llamados (\texttt{PORTB}, \texttt{PORTC}, \texttt{PORTD}). Cada uno de
@@ -433,6 +529,10 @@ cbi 0x0A, 2                       ; lo mismo pero sin macro
 \end{codigo}
 
 
+\subsection{Retardos y tiempos de espera}
+
+Utilizando un sencillo temporalizador o {\it timer}, tal y como se describe en
+el apartado \ref*{timers} podemos programar un retardo de tiempo.
 
 
 
@@ -548,6 +648,72 @@ cbi 0x0A, 2                       ; lo mismo pero sin macro
 \bottomrule
 \end{tabularx}
 \end{center}
+
+
+
+
+\subsection{Control de flujo}
+
+Vamos a explicar en esta sección como crear un control de flujo básico con las
+instrucciones mencionadas anteriormente. Primeramente vamos a ilustrar con un
+ejemplo como se realizaría una función condicional usando una instrucción de
+salto condicional. En AVR las bifurcaciones condicionales leen los {\it flags}
+de \texttt{SREG} que deja la instrucción anterior (recordar tabla
+\ref*{sreg}). En este ejemplo, usamos \texttt{CPI} que es como una «resta
+fantasma». Calcula la resta de \texttt{r16} y \texttt{10}, actualiza el registro
+de estado y desecha el resultado. Si \texttt{r16} fuera mayor, entonces el bit
+\texttt{C0} valdría 0. En caso contrario, si \texttt{r16} fuera menor que 10, el
+bit \texttt{C0} valdría 1.
+
+
+\begin{codigo}
+main:
+  ldi r16, 12                     ; Valor de prueba
+  cpi r16, 10                     ; Compara r16 - 10 y actualiza C en SREG
+  brlo menor_que_10               ; Si r16 < 10 (Carry = 1), salta
+
+  ; Rama "else" (r16 >= 10)
+  ; Instrucciones de la rama "else"
+  ; ...
+  
+  rjmp fin
+
+menor_que_10:
+    ; Rama "sino" (r16 < 10)
+    ; Instsrucciones de la rama
+    ; ....
+
+fin:
+    rjmp fin
+\end{codigo}
+
+
+
+De forma análoga y usando otra instrucción de salto podemos implementar un bucle
+sencillo basado en el decremento de una variable contador hasta que su valor esa
+0. Y en ese momento salir del bucle.
+
+\begin{codigo}
+main:
+    ldi r18, 5                      ; Inicializamos contador a 5 iteraciones
+
+bucle:
+    ;; Instrucciones del bucle
+    ;; ....
+
+    dec r18                         ; Decrementamos r18 en 1 (Z=1 si llega a 0)
+    brne bucle                      ; Si r18 != 0, vuelve a 'bucle'
+
+fin:
+    rjmp fin
+\end{codigo}
+
+
+
+\subsection{Interrupciones y entrada de señales}
+
+
+
 
 
 
@@ -677,8 +843,7 @@ $ avr-objcopy -O ihex -R .eeprom primero.elf primero.hex
 
 \thispagestyle{empty}
 \begin{figure}[h]
-  \centering \includegraphics[scale=0.80,angle=90]{es
-./img/patillaje-arduino.png}
+  \centering \includegraphics[scale=0.80,angle=90]{./img/patillaje-arduino.png}
 \end{figure}
 
 
