@@ -26,8 +26,8 @@
   rulecolor=\color{gris},
   xleftmargin=0.5cm,
   linewidth=1\textwidth,
-  aboveskip=0.7cm,
-  belowskip=0.7cm,
+  aboveskip=0.4cm,
+  belowskip=0.4cm,
   showstringspaces=false,
   columns=flexible,
   basicstyle={\small\ttfamily},
@@ -321,122 +321,6 @@ acarreo a mano en cada acceso.
 
 
 
-\subsection{Relojes y temporizadores}\label{timers}
-
-Un \textbf{Timer} (temporizador) en el \textbf{ATmega328P} es un contador
-hardware independiente de la CPU que va sumando $+1$ a un registro
-(\texttt{TCNTn}) a partir de una señal de reloj. Permite medir tiempos,
-generar retardos o sacar señales PWM sin quemar ciclos de reloj en bucles
-\texttt{nop}. El microcontrolador dispone de tres unidades:
-\begin{itemize}
-  \item \textbf{Timer0 (8 bits):} rango $0\text{--}255$. Habitual en PWM
-    (\texttt{PD5}/\texttt{PD6}) y bases de tiempo cortas.
-  \item \textbf{Timer1 (16 bits):} rango $0\text{--}65535$. Adecuado para
-    retardos largos y precisos (p.\,ej., 1~segundo exacto).
-  \item \textbf{Timer2 (8 bits):} rango $0\text{--}255$. Similar a Timer0, con
-    modos de reloj as\'incrono en determinados montajes.
-\end{itemize}
-
-
-El Timer no tiene por qué contar directamente los $16\text{ MHz}$ de la placa;
-pasa por un \textbf{prescaler} (divisor de frecuencia). Un preescaler
-(prescaler) es un divisor de frecuencia hardware colocado delante de un Timer
-para reducir la velocidad a la que avanza su contador. En lugar de dejar pasar
-todos los pulsos del reloj del sistema, solo deja pasar uno de cada $N$
-pulsos. De esa forma se llega al desborde del registro (valor de \texttt{TOP})
-donde se suman los {\it ticks} en más tiempo. Es algo similar a un engranaje
-reductor en un reloj mecánico o en una bicicleta: el motor gira rapidísimo, pero
-el eje de salida avanza despacio para que puedas medir intervalos largos sin que
-se agote enseguida. Los valores de $N$ suelen estar entre 1, 8, 64, 256 o 1024.
-
-
-\[
-\text{tick} = \frac{f_{\text{CPU}}}{\text{Prescaler}}, \qquad
-T_{\text{desborde}} = \frac{\text{TOP} + 1}{\text{tick}}
-\]
-
-
-Veamos un ejemplo del \textbf{Timer1} a $16\text{ MHz}$ y prescaler $1024$ para
-calcular intervalos de 1 segundo:
-\begin{itemize}
-  \item El $\text{tick} = \frac{16\,000\,000}{1024} = 15\,625\text{ Hz}$ (cada incremento tarda $64\,\mu\text{s}$).
-  \item Para $1\text{ s}$ exacto se requieren $15\,625$ ticks, es decir, \texttt{OCR1A = 15624} (conteo desde $0$).
-\end{itemize}
-
-
-Los modos de operación (controlados por los bits \texttt{WGM} —{\it Waveform
-  Generation Mode}— de cada timer) definen cómo cuenta \texttt{TCNTn}, cuál es
-su valor máximo (el valor de desbordamiento) y qué ocurre en los pines de salida
-(\texttt{OCnA/OCnB}) y en las banderas al llegar a ese límite.
-
-\begin{description}
-  \item[Normal:] \texttt{TCNTn} sube hasta el máximo (\texttt{0xFF} o
-    \texttt{0xFFFF}), desborda a $0$ y activa la bandera \texttt{TOVn}.
-  \item[CTC (\emph{Clear Timer on Compare Match}):] \texttt{TCNTn} sube hasta
-    igualar \texttt{OCRnA} (o \texttt{OCRnB}), se reinicia a $0$ y activa
-    \texttt{OCFnA}. Es el modo más cómodo para retardos exactos.
-  \item[PWM (\emph{Fast} / \emph{Phase Correct}):] compara \texttt{TCNTn} con
-    \texttt{OCRnA}/\texttt{OCRnB} para generar pulsos de ciclo de trabajo
-    variable por los pines \texttt{OCnx}.
-\end{description}
-
-
-A continuación listamos a modo de resumen registros clave más importantes para
-trabajar con timers y temporizadores:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{l X}
-  \toprule
-  Registro & Función principal \\
-  \midrule
-  \texttt{TCCRnA} / \texttt{TCCRnB} & Seleccionan modo (Normal, CTC, PWM) y \emph{prescaler}; al escribir \texttt{CSn2:0} arranca la cuenta. \\
-  \texttt{TCNTn} & Valor actual del contador. Para el Timer1, como el valor es
-  de 16 bits escribir \texttt{TCNT1H} antes que \texttt{TCNT1L}; leer \texttt{TCNT1L} antes que \texttt{TCNT1H}. \\
-  \texttt{OCRnA} / \texttt{OCRnB} & Valor objetivo de comparación para CTC o PWM. \\
-  \texttt{TIFR1} & Banderas por \emph{polling}. \texttt{OCF1A} se activa al alcanzar \texttt{OCR1A} y se limpia escribiendo un $1$ l\'ogico. \\
-  \bottomrule
-\end{tabularx}
-\end{center}
-
-
-Respecto de los registros \texttt{OCRn} (valor TOP) hemos de detallar que son
-dos registros de 1 byte. Si queremos cargar un número grande de ticks máximo
-hemos de cargar primero uno y luego otro con cada mitad de ese número. Por
-ejemplo tal y como lo hacemos aquí, teniendo en cuenta que ese valor máximo está
-en \texttt{r16}:
-
-\begin{codigob}
-    ldi r16, hi8(15624)
-    sts OCR1AH, r16
-    ldi r16, lo8(15624)
-    sts OCR1AL, r16
-\end{codigob}
-
-Con \texttt{TCNT} (valor actual del timer) pasa lo mismo si usamos el
-Timer1. Tenemos un número de 16 bits que hemos de escribir/leer en dos registros
-de 1 byte:
-
-\begin{codigo}
-    ldi r16, 0
-    sts TCNT1H, r16
-    sts TCNT1L, r16
-\end{codigo}
-
-
-Una vez configurado el reloj solo necesitamos «echarlo a andar» y ponerlo a
-contar ticks. Para ello cargamos ..........
-
-%% Falta entender bien este arranque!!!! 
-
-\begin{codigo}
-    ldi r16, 0
-    sts TCCR1A, r16
-    ldi r16, (1 << WGM12) | (1 << CS12) | (1 << CS10)
-    sts TCCR1B, r16
-\end{codigo}
-
-
-
 
 
 
@@ -567,12 +451,6 @@ direcciones {\texttt{0x0000 - 0x001F} y los de E/S son los siguientes 64
 cbi _SFR_IO_ADDR(DDRD), PD2       ; usa la dirección corta 0x0A
 cbi 0x0A, 2                       ; lo mismo pero sin macro
 \end{codigo}
-
-
-\subsection{Retardos y tiempos de espera}
-
-Utilizando un sencillo temporalizador o {\it timer}, tal y como se describe en
-el apartado \ref*{timers} podemos programar un retardo de tiempo.
 
 
 
@@ -750,7 +628,215 @@ fin:
 
 
 
-\subsection{Interrupciones y entrada de señales}
+
+
+
+
+
+
+
+
+
+\section{Relojes y temporizadores}\label{timers}
+
+Un \textbf{Timer} (temporizador) en el \textbf{ATmega328P} es un contador
+hardware independiente de la CPU que va sumando $+1$ a un registro
+(\texttt{TCNTn}) a partir de una señal de reloj. Permite medir tiempos,
+generar retardos o sacar señales PWM sin quemar ciclos de reloj en bucles
+\texttt{nop}. El microcontrolador dispone de tres unidades:
+\begin{itemize}
+  \item \textbf{Timer0 (8 bits):} rango $0\text{--}255$. Habitual en PWM
+    (\texttt{PD5}/\texttt{PD6}) y bases de tiempo cortas.
+  \item \textbf{Timer1 (16 bits):} rango $0\text{--}65535$. Adecuado para
+    retardos largos y precisos (p.\,ej., 1~segundo exacto).
+  \item \textbf{Timer2 (8 bits):} rango $0\text{--}255$. Similar a Timer0, con
+    modos de reloj as\'incrono en determinados montajes.
+\end{itemize}
+
+
+El Timer no tiene por qué contar directamente los $16\text{ MHz}$ de la placa;
+pasa por un \textbf{prescaler} (divisor de frecuencia). Un preescaler
+(prescaler) es un divisor de frecuencia hardware colocado delante de un Timer
+para reducir la velocidad a la que avanza su contador. En lugar de dejar pasar
+todos los pulsos del reloj del sistema, solo deja pasar uno de cada $N$
+pulsos. De esa forma se llega al desborde del registro (valor de \texttt{TOP})
+donde se suman los {\it ticks} en más tiempo. Es algo similar a un engranaje
+reductor en un reloj mecánico o en una bicicleta: el motor gira rapidísimo, pero
+el eje de salida avanza despacio para que puedas medir intervalos largos sin que
+se agote enseguida. Los valores de $N$ suelen estar entre 1, 8, 64, 256 o 1024.
+
+
+\[
+\text{tick} = \frac{f_{\text{CPU}}}{\text{Prescaler}}, \qquad
+T_{\text{desborde}} = \frac{\text{TOP} + 1}{\text{tick}}
+\]
+
+
+Veamos un ejemplo del \textbf{Timer1} a $16\text{ MHz}$ y prescaler $1024$ para
+calcular intervalos de 1 segundo:
+\begin{itemize}
+  \item El $\text{tick} = \frac{16\,000\,000}{1024} = 15\,625\text{ Hz}$ (cada incremento tarda $64\,\mu\text{s}$).
+  \item Para $1\text{ s}$ exacto se requieren $15\,625$ ticks, es decir, \texttt{OCR1A = 15624} (conteo desde $0$).
+\end{itemize}
+
+
+Los modos de operación (controlados por los bits \texttt{WGM} —{\it Waveform
+  Generation Mode}— de cada timer) definen cómo cuenta \texttt{TCNTn}, cuál es
+su valor máximo (el valor de desbordamiento) y qué ocurre en los pines de salida
+(\texttt{OCnA/OCnB}) y en las banderas al llegar a ese límite.
+
+\begin{description}
+  \item[Normal:] \texttt{TCNTn} sube hasta el máximo (\texttt{0xFF} o
+    \texttt{0xFFFF}), desborda a $0$ y activa la bandera \texttt{TOVn}.
+  \item[CTC (\emph{Clear Timer on Compare Match}):] \texttt{TCNTn} sube hasta
+    igualar \texttt{OCRnA} (o \texttt{OCRnB}), se reinicia a $0$ y activa
+    \texttt{OCFnA}. Es el modo más cómodo para retardos exactos.
+  \item[PWM (\emph{Fast} / \emph{Phase Correct}):] compara \texttt{TCNTn} con
+    \texttt{OCRnA}/\texttt{OCRnB} para generar pulsos de ciclo de trabajo
+    variable por los pines \texttt{OCnx}.
+\end{description}
+
+
+A continuación listamos a modo de resumen registros clave más importantes para
+trabajar con timers y temporizadores:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+  \toprule
+  Registro & Función principal \\
+  \midrule
+  \texttt{TCCRnA} / \texttt{TCCRnB} & Seleccionan modo (Normal, CTC, PWM) y \emph{prescaler}; al escribir \texttt{CSn2:0} arranca la cuenta. \\
+  \texttt{TCNTn} & Valor actual del contador. Para el Timer1, como el valor es
+  de 16 bits escribir \texttt{TCNT1H} antes que \texttt{TCNT1L}; leer \texttt{TCNT1L} antes que \texttt{TCNT1H}. \\
+  \texttt{OCRnA} / \texttt{OCRnB} & Valor objetivo de comparación para CTC o PWM. \\
+  \texttt{TIFR1} & Banderas por \emph{polling}. \texttt{OCF1A} se activa al alcanzar \texttt{OCR1A} y se limpia escribiendo un $1$ lógico. \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+
+La principal dificultad es que la estructura interna de estos registros y el
+significado de algunos de sus bits cambia de un timer a otro y además cambia de
+un modo de operación a otro. Por ahora vamos únicamente a ilustrar el
+funcionamiento del Timer1 usando el modo de operación CTC.
+
+%% Falta el detalle de los temporizadores 0 y 2
+
+\subsubsection{Detallando el  Timer1}
+
+La configuración de este temporizador se hace en los registros \texttt{TCCR1A} y
+\texttt{TCCR1B}. La estructura del primer registro sería:
+
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|c|c|c|}
+\multicolumn{7}{c}{\texttt{Registro TCCR1A}}\\\hline
+7  &  6 &  5  &  4 &  3  &  2  &  1 & 0 \\\hline
+\texttt{COM1A1} & \texttt{COM1A0} & \texttt{COM1B1} & \texttt{COM1B0} & \texttt{-} & \texttt{-} & \texttt{WGM11} & \texttt{WGM10} \\\hline
+\end{tabular}
+\end{center}
+
+
+Mientras que los pines 7 y 6 controlan qué ocurre en el pin \texttt{OC1A} al
+coincidir con \texttt{OCR1A}, los pines 5 y 4 hacen lo mismo frente a
+\texttt{OCR1B}. Por último los pines 1 y 0 serán los dos mas bajos del modo de
+generación de onda. Por otro lado la estructura de \texttt{TCCR1B} es:
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|c|c|c|}
+\multicolumn{7}{c}{\texttt{Registro TCCR1B}}\\\hline
+7  &  6 &  5  &  4 &  3  &  2  &  1 & 0 \\\hline
+\texttt{ICNC1} & \texttt{ICES1} & -  & \texttt{WGM13} & \texttt{WGM12} & \texttt{CS12} & \texttt{CS11} & \texttt{CS10} \\\hline
+\end{tabular}
+\end{center}
+
+En este caso los pines 7 y 6 se usan para filtrar el ruido. Los pines 4 y 3 son
+los bits mas altos del modo de generación de onda y por último los bits 2,1 y 0
+son para configurar el preescaler con las siguientes combinaciones:
+
+\begin{center}
+\begin{tabular}{|l|c|c|c|c|c|}\hline
+Preescaler  &   1  &  8   &  64  & 256  & 1024 \\\hline
+Bits 2,1,0  &  001 & 010  & 011 & 100 & 101   \\\hline
+\end{tabular}
+\end{center}
+
+
+Para entender bien estos pines hemos de relacionarnos con los modos de operación
+antes mencionados. Primeramente los pines \texttt{WGM} deciden como cuenta el
+timer y que valor será el TOP. Los pines \texttt{COM} deciden que hace el pin
+físico llamado \texttt{OC1A / OC1B} cuando el contador contador coincide con
+\texttt{OCR1A / OCR1B} (que es donde se guarda el TOP cuando estamos en
+CTC). Los pines \texttt{CS} deciden la fuente y el preescaler.
+
+Veamos todo esto en un ejemplo real en el que configuremos un timer para que
+desborde tras 1 segundo de funcionamiento. Respecto de los registros
+\texttt{OCRn} (valor TOP) hemos de detallar que son dos registros de 1 byte. Si
+queremos cargar un número grande de ticks máximo hemos de cargar primero uno y
+luego otro con cada mitad de ese número. Por ejemplo tal y como lo hacemos aquí,
+teniendo en cuenta que ese valor máximo está en \texttt{r16}:
+
+\begin{codigo}
+    ldi r16, hi8(15624)
+    sts OCR1AH, r16
+    ldi r16, lo8(15624)
+    sts OCR1AL, r16
+\end{codigo}
+
+Con \texttt{TCNT} (valor actual del timer) pasa lo mismo si usamos el
+Timer1. Tenemos un número de 16 bits que hemos de escribir/leer en dos registros
+de 1 byte:
+
+\begin{codigo}
+    ldi r16, 0
+    sts TCNT1H, r16
+    sts TCNT1L, r16
+\end{codigo}
+
+
+Una vez configurado el reloj solo necesitamos «echarlo a andar» y ponerlo a
+contar ticks. Primeramente dejamos todo \texttt{TCCR1A}. Luego colocamos en
+\texttt{TCCR1B} la combinación \texttt{0000 1101}. ¿Qué información estamos
+dando? Primeramente el valor de \texttt{WGM} entre ambos registros sería:
+\texttt{0100} (leyendo por orden \texttt{WGM13}, \texttt{WGM12}, \texttt{WGM11}
+y \texttt{WGM10}. Lo que equivale aun modo de uso 4 o CTC. Por último al poner
+los bits a 1 \texttt{CS12} y \texttt{CS10} el valor completo de los tres bits de
+\texttt{CS} sería \texttt{101} que según la tabla expuesta un poco más arriba es
+el valor para un preescaler de 1024.
+
+
+\begin{codigo}
+    ldi r16, 0
+    sts TCCR1A, r16
+    ldi r16, (1 << WGM12) | (1 << CS12) | (1 << CS10)
+    sts TCCR1B, r16
+\end{codigo}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
