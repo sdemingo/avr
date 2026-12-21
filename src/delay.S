@@ -4,7 +4,6 @@
 .global main
 
 main:
-    ; 1. Configurar PB5 (D13) como salida
     sbi _SFR_IO_ADDR(DDRB), PB5
 
     ; 2. Calcular TOP para 1 s @ 16 MHz / 1024:
@@ -36,7 +35,6 @@ espera_1s:
     ldi r16, (1 << OCF1A)
     out _SFR_IO_ADDR(TIFR1), r16
 
-    ; 6. Conmutar LED en PB5
     sbi _SFR_IO_ADDR(PINB), PB5
 
     rjmp bucle
