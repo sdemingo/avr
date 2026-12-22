@@ -1,0 +1,9 @@
+TOPTARGETS := all clean
+
+SUBDIRS := src/. docs/.
+
+$(TOPTARGETS): $(SUBDIRS)
+$(SUBDIRS):
+	$(MAKE) -C $@ $(MAKECMDGOALS)
+
+.PHONY: $(TOPTARGETS) $(SUBDIRS)

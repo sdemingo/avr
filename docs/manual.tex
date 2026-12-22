@@ -687,7 +687,7 @@ su valor máximo (el valor de desbordamiento) y qué ocurre en los pines de sali
 
 \begin{description}
   \item[Normal:] \texttt{TCNTn} sube hasta el máximo (\texttt{0xFF} o
-    \texttt{0xFFFF}), desborda a $0$ y activa la bandera \texttt{TOVn}.
+    \texttt{0xFFFF}), desborda a $0$ y activa la bandera \texttt{TOVn}. 
   \item[CTC (\emph{Clear Timer on Compare Match}):] \texttt{TCNTn} sube hasta
     igualar \texttt{OCRnA} (o \texttt{OCRnB}), se reinicia a $0$ y activa
     \texttt{OCFnA}. Es el modo más cómodo para retardos exactos.
@@ -696,9 +696,12 @@ su valor máximo (el valor de desbordamiento) y qué ocurre en los pines de sali
     variable por los pines \texttt{OCnx}.
 \end{description}
 
-
-A continuación listamos a modo de resumen registros clave más importantes para
-trabajar con timers y temporizadores:
+La principal diferencia entre el modo Normal y el CTC es que el primero siempre
+sube hasta el máximo físico y luego vuelve a 0, mientras que el segundo sube
+hasta el TOP configurado por nosotros mismos. Sobre el tercero, el modo PWM, en
+realidad son dos modos: PWM Fast y PWM Phase Correct. A continuación listamos a
+modo de resumen registros clave más importantes para los tres temporizadores, al
+margen del modo que usemos:
 
 \begin{center}
 \begin{tabularx}{\textwidth}{l X}
@@ -709,7 +712,8 @@ trabajar con timers y temporizadores:
   \texttt{TCNTn} & Valor actual del contador. Para el Timer1, como el valor es
   de 16 bits escribir \texttt{TCNT1H} antes que \texttt{TCNT1L}; leer \texttt{TCNT1L} antes que \texttt{TCNT1H}. \\
   \texttt{OCRnA} / \texttt{OCRnB} & Valor objetivo de comparación para CTC o PWM. \\
-  \texttt{TIFR1} & Banderas por \emph{polling}. \texttt{OCF1A} se activa al alcanzar \texttt{OCR1A} y se limpia escribiendo un $1$ lógico. \\
+  \texttt{TIFRn} & Registro de estado con banderas. Cuidado que hay borrarlo a
+  mano.\\
   \bottomrule
 \end{tabularx}
 \end{center}
@@ -720,9 +724,8 @@ significado de algunos de sus bits cambia de un timer a otro y además cambia de
 un modo de operación a otro. Por ahora vamos únicamente a ilustrar el
 funcionamiento del Timer1 usando el modo de operación CTC.
 
-%% Falta el detalle de los temporizadores 0 y 2
 
-\subsubsection{Detallando el  Timer1}
+\subsection{Ejemplo de configuración del Timer1}
 
 La configuración de este temporizador se hace en los registros \texttt{TCCR1A} y
 \texttt{TCCR1B}. La estructura del primer registro sería:
@@ -760,7 +763,6 @@ Preescaler  &   1  &  8   &  64  & 256  & 1024 \\\hline
 Bits 2,1,0  &  001 & 010  & 011 & 100 & 101   \\\hline
 \end{tabular}
 \end{center}
-
 
 Para entender bien estos pines hemos de relacionarnos con los modos de operación
 antes mencionados. Primeramente los pines \texttt{WGM} deciden como cuenta el
@@ -812,7 +814,43 @@ el valor para un preescaler de 1024.
     sts TCCR1B, r16
 \end{codigo}
 
+Tras echarlo a andar, para ir comprobando si se alcanzan o no los ticks
+configurados como máximo o TOP hemos de examinar el registro de estado de este
+Timer1. Este registro de estado sería el llamado \texttt{TIFR1}:
 
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|c|c|c|}
+\multicolumn{7}{c}{\texttt{Registro TIFR1}}\\\hline
+7  &  6 &  5  &  4 &  3  &  2  &  1 & 0 \\\hline
+\texttt{-} & \texttt{-} & -  & \texttt{ICF1} & \texttt{-} & \texttt{OCF1B} & \texttt{OCF1A} & \texttt{TOV1} \\\hline
+\end{tabular}
+\end{center}
+
+
+El bit \texttt{ICF1} se pone a 1 cuando se captura un valor \texttt{ICR1} (usado
+sobre todo para pulsos). Los bits \texttt{OCF1B / OCF1A} se ponen a 1 cuando
+TCNT1 alcanza el valor de \texttt{OCR1B / OCR1A} respectivamente. Por último,
+\texttt{TOV1} se pone a 1 cuando \texttt{TCNT1} desborda el límite físico y
+vuelve a 0. Este registro está en el espacio de E/S así que con el se puede usar
+\texttt{in} y \texttt{out}. Para entender como vamos chequeando este registro
+mientras vemos si ha pasado un segundo o no vemos el código:
+
+
+\begin{codigo}
+bucle:
+espera_1s:
+    in  r16, _SFR_IO_ADDR(TIFR1)        ; Leemos registro de estado del timer
+    sbrs r16, OCF1A                     ; Salta si OCR1A Alcanzó OCR1A? Si sí, salta
+    rjmp espera_1s
+
+    ldi r16, (1 << OCF1A)               ; limpiamos el flag OCF1A con un 1
+    out _SFR_IO_ADDR(TIFR1), r16
+
+    ; Instrucciones del bucle
+    ; ...
+
+    rjmp bucle
+\end{codigo}
 
 
 

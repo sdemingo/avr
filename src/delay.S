@@ -6,7 +6,7 @@
 main:
     sbi _SFR_IO_ADDR(DDRB), PB5
 
-    ; 2. Calcular TOP para 1 s @ 16 MHz / 1024:
+    ;  Configuro el reloj con TOP para 1 s @ 16 MHz / 1024:
     ;    f_tick = 16000000 / 1024 = 15625 Hz
     ;    OCR1A  = 15625 - 1 = 15624 (0x3D08)
     ldi r16, hi8(15624)
@@ -14,12 +14,10 @@ main:
     ldi r16, lo8(15624)
     sts OCR1AL, r16
 
-    ; 3. Asegurar contador en 0 (orden 16 bits: parte alta antes que baja)
     ldi r16, 0
     sts TCNT1H, r16
     sts TCNT1L, r16
 
-    ; 4. Modo CTC (WGM12 = 1) y arrancar reloj con prescaler 1024 (CS12=1, CS10=1)
     ldi r16, 0
     sts TCCR1A, r16
     ldi r16, (1 << WGM12) | (1 << CS12) | (1 << CS10)
@@ -28,7 +26,7 @@ main:
 bucle:
 espera_1s:
     in  r16, _SFR_IO_ADDR(TIFR1)        ; Leer banderas del Timer1
-    sbrs r16, OCF1A                     ; ¿Alcanzó OCR1A? Si sí, salta
+    sbrs r16, OCF1A                     ; Salta si OCR1A Alcanzó OCR1A? Si sí, salta
     rjmp espera_1s
 
     ; 5. Limpiar OCF1A escribiendo 1 lógico (no usar CBI aquí)
