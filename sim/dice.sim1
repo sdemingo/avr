@@ -68,6 +68,6 @@
 
 <item itemtype="Connector" uid="Connector-40" startpinid="Resistor-17-rPin" endpinid="Uno-2-7" pointList="-144,16,-124,16" />
 
-<item itemtype="Connector" uid="Connector-41" startpinid="Resistor-9-rPin" endpinid="Seven Segment-1-pin_b" pointList="-272,-116,-260,-116,-260,-120,-208,-120" />
+<item itemtype="Connector" uid="Connector-42" startpinid="Resistor-9-rPin" endpinid="Seven Segment-1-pin_b" pointList="-272,-116,-256,-116,-256,-120,-208,-120" />
 
 </circuit>
