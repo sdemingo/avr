@@ -1,3 +1,13 @@
+
+# Para compilar:
+#	- make
+#	- make fichero.hex
+#
+# Para subirlo a la placa:
+#	- make upload-fichero.hex     (sin espacios)
+
+
+
 MCU      := atmega328p
 AVR_BIN  := $(shell find $(HOME)/.arduino15/packages/arduino/tools/avr-gcc -name avr-gcc -type f 2>/dev/null | head -n 1 | xargs -r dirname)
 
@@ -31,6 +41,9 @@ info:
 	@echo "CC      = $(CC)"
 	@echo "SRCS    = $(SRCS)"
 	@echo "HEXES   = $(HEXES)"
+
+upload-%.hex: %.hex
+	avrdude -c arduino -p m328p -P /dev/ttyACM0 -b 115200 -U flash:w:$<:i
 
 clean:
 	rm -f $(HEXES) $(ELFS) $(LSTS)
