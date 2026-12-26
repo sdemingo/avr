@@ -1,6 +1,7 @@
 
 *.hex
 *.pdf
+!manual.pdf
 
 ## Ignoring LaTeX files
 *.aux
