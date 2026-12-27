@@ -549,7 +549,7 @@ cbi 0x0A, 2                       ; lo mismo pero sin macro
 \end{center}
 
 
-Tanto \texttt{CP}como \texttt{CPI} funcionan como una resta fantasma: calculan
+Tanto \texttt{CP} como \texttt{CPI} funcionan como una resta fantasma: calculan
 internamente A - B, no modifican ninguno de los dos operandos, y actualizan las
 banderas de \texttt{SREG}. Luego \texttt{BREQ} y \texttt{BRLO} no miran el
 resultado, solo consultan estas banderas y deciden si saltan o no. Mientras que
