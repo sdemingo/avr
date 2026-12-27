@@ -1,14 +1,14 @@
 #include <avr/io.h>
 
-;; Este programa muestra un número en dice-3bits.sim. Los códigos
-;; numéricos están pensados para mapear el número en binario del 0 al
-;; 7 y el led verde para mostrar un código de Error o Estado. 
+;; Este programa muestra un contador secuencial del 0 al 7 en
+;; dice-3bits.sim. Cuando el valor supera el 7 el pin verde se
+;; enciende y el programa deja de contar.
 
 .section .text
-.global main
+.global setup
 
 
-main:
+setup:
     ;; Configuramos los pines de PORTD librando TX/RX (pines 2,3,4 y 5)        
     ldi r19, 0x3C   
     out _SFR_IO_ADDR(DDRD),r19
@@ -36,6 +36,12 @@ main:
     lsl r20
     lsl r20
 
+    ;; Cargo el límite más alto y lo desplazo también
+    ldi r21,0x08
+    lsl r21
+    lsl r21
+
+
 bucle:  
 espera: 
     ;; Bucle de espera. Leo las banderas del Timer 1.
@@ -43,12 +49,23 @@ espera:
     in  r16, _SFR_IO_ADDR(TIFR1)  
     sbrs r16, OCF1A
     rjmp espera
-    ldi r16, (1 << OCF1A)    ; Limpiar OCF1A escribiendo 1 lógico (no usar CBI aquí)    
+    ldi r16, (1 << OCF1A)    ; Limpiar OCF1A escribiendo 1 lógico
     out _SFR_IO_ADDR(TIFR1), r16
 
-    
-    ;; Muestro el número guardado en r20,  incremento y repito bucle
-    out _SFR_IO_ADDR(PORTD),r20
+    ;; Comparo  r20 con r21
+    ;; Si r20 < r21 salta a r20_menor   
+    ;; En ese caso solo enciendo el pin 5 (el verde) con 0x20
     inc r20
+    cp  r20, r21
+    brlo r20_menor
+    ldi r19,0x20
+    out _SFR_IO_ADDR(PORTD),r19
+    rjmp bucle
+
+r20_menor:   
+    ;; Volcamos r20 con el resultado a los pines rojos
+    out _SFR_IO_ADDR(PORTD),r20
+    
+
     rjmp bucle
  
