@@ -1,8 +1,8 @@
 #include <avr/io.h>
 
-;; Este programa muestra un contador secuencial del 0 al 7 en
-;; dice-3bits.sim. Cuando el valor supera el 7 el pin verde se
-;; enciende y el programa deja de contar.
+;; Este programa muestra un contador secuencial del 0 al 7 con una
+;; demora de 1 segundo. Usa el esquema 3bits.sim. Cuando el valor
+;; supera el 7 el pin verde se enciende y el programa deja de contar.
 
 .section .text
 .global setup

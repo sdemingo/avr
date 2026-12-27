@@ -549,6 +549,19 @@ cbi 0x0A, 2                       ; lo mismo pero sin macro
 \end{center}
 
 
+Tanto \texttt{CP}como \texttt{CPI} funcionan como una resta fantasma: calculan
+internamente A - B, no modifican ninguno de los dos operandos, y actualizan las
+banderas de \texttt{SREG}. Luego \texttt{BREQ} y \texttt{BRLO} no miran el
+resultado, solo consultan estas banderas y deciden si saltan o no. Mientras que
+\texttt{BREQ} salta si \texttt{A == B} (osea si \texttt{Z = 1}), \texttt{BRLO}
+salta si \texttt{A < B}, osea si \texttt{C = 1}. Es importante recordar que
+entre las instrucciones de comparación y de salto no debe haber instrucciones
+intermedias. Igualmente recordar siempre que \texttt{BRLO} es para números sin
+signo. Para números con signo usamos \texttt{BRLT}.
+
+
+
+
 
 
 \begin{center}
@@ -853,6 +866,10 @@ espera_1s:
 \end{codigo}
 
 
+
+
+
+\section{Interrupciones}
 
 
 
