@@ -549,21 +549,6 @@ cbi 0x0A, 2                       ; lo mismo pero sin macro
 \end{center}
 
 
-Tanto \texttt{CP} como \texttt{CPI} funcionan como una resta fantasma: calculan
-internamente A - B, no modifican ninguno de los dos operandos, y actualizan las
-banderas de \texttt{SREG}. Luego \texttt{BREQ} y \texttt{BRLO} no miran el
-resultado, solo consultan estas banderas y deciden si saltan o no. Mientras que
-\texttt{BREQ} salta si \texttt{A == B} (osea si \texttt{Z = 1}), \texttt{BRLO}
-salta si \texttt{A < B}, osea si \texttt{C = 1}. Es importante recordar que
-entre las instrucciones de comparación y de salto no debe haber instrucciones
-intermedias. Igualmente recordar siempre que \texttt{BRLO} es para números sin
-signo. Para números con signo usamos \texttt{BRLT}.
-
-
-
-
-
-
 \begin{center}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
@@ -586,15 +571,25 @@ signo. Para números con signo usamos \texttt{BRLT}.
 \subsection{Control de flujo}
 
 Vamos a explicar en esta sección como crear un control de flujo básico con las
-instrucciones mencionadas anteriormente. Primeramente vamos a ilustrar con un
-ejemplo como se realizaría una función condicional usando una instrucción de
-salto condicional. En AVR las bifurcaciones condicionales leen los {\it flags}
-de \texttt{SREG} que deja la instrucción anterior (recordar tabla
-\ref*{sreg}). En este ejemplo, usamos \texttt{CPI} que es como una «resta
-fantasma». Calcula la resta de \texttt{r16} y \texttt{10}, actualiza el registro
-de estado y desecha el resultado. Si \texttt{r16} fuera mayor, entonces el bit
-\texttt{C0} valdría 0. En caso contrario, si \texttt{r16} fuera menor que 10, el
-bit \texttt{C0} valdría 1.
+instrucciones mencionadas anteriormente. Tanto \texttt{CP} como \texttt{CPI}
+funcionan como una resta fantasma: calculan internamente A - B, no modifican
+ninguno de los dos operandos, y actualizan las banderas de \texttt{SREG}. Luego
+\texttt{BREQ} y \texttt{BRLO} no miran el resultado, solo consultan estas
+banderas y deciden si saltan o no. Mientras que \texttt{BREQ} salta si \texttt{A
+  == B} (osea si \texttt{Z = 1}), \texttt{BRLO} salta si \texttt{A < B}, osea si
+\texttt{C = 1}. Es importante recordar que entre las instrucciones de
+comparación y de salto no debe haber instrucciones intermedias. Igualmente
+recordar siempre que \texttt{BRLO} es para números sin signo. Para números con
+signo usamos \texttt{BRLT}.
+
+Vamos a ilustrar con un ejemplo como se realizaría una función condicional
+usando una instrucción de salto condicional. En AVR las bifurcaciones
+condicionales leen los {\it flags} de \texttt{SREG} que deja la instrucción
+anterior (recordar tabla \ref*{sreg}). En este ejemplo, usamos \texttt{CPI} que
+es como una «resta fantasma». Calcula la resta de \texttt{r16} y \texttt{10},
+actualiza el registro de estado y desecha el resultado. Si \texttt{r16} fuera
+mayor, entonces el bit \texttt{C0} valdría 0. En caso contrario, si \texttt{r16}
+fuera menor que 10, el bit \texttt{C0} valdría 1.
 
 
 \begin{codigo}
