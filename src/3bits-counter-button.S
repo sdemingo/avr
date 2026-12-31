@@ -1,8 +1,9 @@
 #include <avr/io.h>
 
 ;; Este programa enciende los tres leds de 3bits.sim1 en base a un
-;; número aleatorio que calcula con los bits mas bajos de un timer. El
-;; número de muestra en los leds cada vez que se pulsa el botón.
+;; contador que vamos almacenando en r20. Este contador se incrementa
+;; cada vez que se pulsa el botón conectado al pin8. 
+
 
 .section .text
 .global setup

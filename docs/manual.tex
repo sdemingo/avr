@@ -862,6 +862,32 @@ espera_1s:
 
 
 
+\subsection{Ejemplo de configuración del Timer0}
+
+Siguiendo una estructura similar que en el caso anterior, vamos a ver como
+configuramos el Timer0 en modo normal para que cuente ticks con un preescaler de
+64. Para este timer los registros de configuración tienen la siguiente estructura:
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|c|c|c|}
+\multicolumn{7}{c}{\texttt{Registro TCCR0A}}\\\hline
+7  &  6 &  5  &  4 &  3  &  2  &  1 & 0 \\\hline
+\texttt{COM0A1} & \texttt{COM0A0} & \texttt{COM0B1} & \texttt{COM0B0} & \texttt{-} & \texttt{-} & \texttt{WGM01} & \texttt{WGM00} \\\hline
+\end{tabular}
+\end{center}
+
+Este es muy similar al del otro timer, pero su compañero tiene algunas
+modificaciones:
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|c|c|c|}
+\multicolumn{7}{c}{\texttt{Registro TCCR0B}}\\\hline
+7  &  6 &  5  &  4 &  3  &  2  &  1 & 0 \\\hline
+\texttt{FOC0A} & \texttt{FOC0B} & -  & \texttt{-} & \texttt{WGM02} & \texttt{CS02} & \texttt{CS01} & \texttt{CS00} \\\hline
+\end{tabular}
+\end{center}
+
+
 
 
 \section{Interrupciones}
